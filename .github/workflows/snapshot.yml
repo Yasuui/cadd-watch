@@ -1,0 +1,59 @@
+name: daily-snapshot
+
+# Runs after the Bank of Canada publishes its daily USD/CAD average (about 16:30 ET).
+# The second schedule is a retry window; it is a no-op once today's file exists.
+on:
+  schedule:
+    - cron: '45 22 * * *'
+    - cron: '30 23 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: daily-snapshot
+  cancel-in-progress: false
+
+jobs:
+  snapshot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm typecheck
+      - run: pnpm test
+      - name: Collect snapshot (read-only RPC and HTTP GETs)
+        env:
+          ETHEREUM_RPC_URL: ${{ secrets.ETHEREUM_RPC_URL }}
+          ETHEREUM_RPC_URL_FALLBACK: ${{ secrets.ETHEREUM_RPC_URL_FALLBACK }}
+          BASE_RPC_URL: ${{ secrets.BASE_RPC_URL }}
+          BASE_RPC_URL_FALLBACK: ${{ secrets.BASE_RPC_URL_FALLBACK }}
+          SOLANA_RPC_URL: ${{ secrets.SOLANA_RPC_URL }}
+          SOLANA_RPC_URL_FALLBACK: ${{ secrets.SOLANA_RPC_URL_FALLBACK }}
+          TEMPO_RPC_URL: ${{ secrets.TEMPO_RPC_URL }}
+          TEMPO_RPC_URL_FALLBACK: ${{ secrets.TEMPO_RPC_URL_FALLBACK }}
+          ARC_RPC_URL: ${{ secrets.ARC_RPC_URL }}
+          ARC_RPC_URL_FALLBACK: ${{ secrets.ARC_RPC_URL_FALLBACK }}
+        run: node src/collect.ts
+      - name: Append-only guard
+        run: scripts/check-append-only.sh working
+      - name: Commit new snapshot (data files only)
+        run: |
+          if [ -z "$(git status --porcelain --untracked-files=all)" ]; then
+            echo "No new files."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/
+          git commit -m "snapshot: $(date -u +%F)"
+          git push origin HEAD:main

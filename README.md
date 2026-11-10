@@ -1,5 +1,43 @@
 # cadd-watch
 
-A public, citable baseline for CADD (the CAD-pegged stablecoin issued by Tetra Digital Group), with a daily dated snapshot record.
+A citable, dated onchain baseline for CADD, the CAD stablecoin issued by Tetra Trust Company and administered by CAD Digital Inc. It keeps a daily record that starts on 2026-11-10.
 
-Every number carries its source, chain, block height or timestamp, and method. Data and methodology only: no investment advice, no price predictions.
+Every number comes with its source, chain, block height or slot, timestamp and method. This is data and methodology only: no investment advice, no price predictions.
+
+## What is collected daily
+
+`data/snapshots/YYYY-MM-DD.json` (UTC date). Files are immutable: the collector refuses to overwrite one, and CI rejects any change or deletion under `data/`.
+
+| Section | What | How |
+|---|---|---|
+| `supply` | `totalSupply` on Ethereum, Base, Tempo, Arc, plus Solana mint supply, and their exact sum | Raw JSON-RPC at a pinned block. Every value must be identical on two independent RPCs, at the same block hash for EVM chains |
+| `liquidity` | CADD and quote tokens held by 5 verified pools | `balanceOf(pool)` for EVM pools, vault balances for the Orca pool. Pool tokens, factory and program are checked onchain |
+| `peg` | Implied CAD value per CADD | Base CL pool spot price, plus an Ethereum Curve executable quote, multiplied by the Bank of Canada `FXUSDCAD` daily average |
+| `trackers` | DefiLlama and DIA figures as they report them | Stored separately and never mixed with onchain values |
+| `issuerDisclosures` | The issuer's daily reserve report PDF | SHA-256 recorded; bytes archived once per unique hash in `data/issuer/` |
+| `validation` | Plausibility checks | Day-over-day supply jump, peg band, anchor freshness, exact total, two-RPC agreement |
+
+Contract addresses come only from the issuer's page (https://tetradg.com/legal/supported-blockchains), cross-checked onchain. See `docs/verification/2026-11-09.md`.
+
+## Run
+
+Requires Node 24+ (native TypeScript type stripping) and pnpm.
+
+```bash
+pnpm install
+pnpm typecheck && pnpm test
+pnpm collect:dry   # prints a snapshot, writes nothing
+pnpm collect       # writes today's snapshot; refuses if the source tree is dirty or the file exists
+```
+
+RPC overrides are optional (see `.env.example`). Public endpoints are used by default. Only hostnames are ever written to snapshots.
+
+`ALLOW_JUMP_REASON="..."` lets a run pass a large supply change on purpose. The reason is recorded in the snapshot.
+
+## Automation
+
+`.github/workflows/snapshot.yml` runs daily at 22:45 UTC, with a retry at 23:30 UTC. That is after the Bank of Canada publishes its daily rate. The workflow commits only new files under `data/` to `main`, behind `scripts/check-append-only.sh`. Code changes go through pull requests, where `ci.yml` runs typecheck, tests and the append-only check.
+
+## Not yet included
+
+- 24h DEX volume and holder concentration. These can be rebuilt from onchain history and are planned as Dune queries (`dune/`).
