@@ -7,6 +7,11 @@ on:
     - cron: '45 22 * * *'
     - cron: '30 23 * * *'
   workflow_dispatch:
+    inputs:
+      allow_jump_reason:
+        description: 'Reason for accepting a verified supply jump (recorded in the snapshot)'
+        type: string
+        required: false
 
 permissions:
   contents: write
@@ -33,6 +38,7 @@ jobs:
       - run: pnpm test
       - name: Collect snapshot (read-only RPC and HTTP GETs)
         env:
+          ALLOW_JUMP_REASON: ${{ github.event_name == 'workflow_dispatch' && inputs.allow_jump_reason || '' }}
           ETHEREUM_RPC_URL: ${{ secrets.ETHEREUM_RPC_URL }}
           ETHEREUM_RPC_URL_FALLBACK: ${{ secrets.ETHEREUM_RPC_URL_FALLBACK }}
           BASE_RPC_URL: ${{ secrets.BASE_RPC_URL }}
