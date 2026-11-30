@@ -38,6 +38,8 @@ RPC overrides are optional (see `.env.example`). Public endpoints are used by de
 
 `.github/workflows/snapshot.yml` runs daily at 22:45 UTC, with a retry at 23:30 UTC. That is after the Bank of Canada publishes its daily rate. The workflow commits only new files under `data/` to `main`, behind `scripts/check-append-only.sh`. Code changes go through pull requests, where `ci.yml` runs typecheck, tests and the append-only check.
 
+If collection stops at `FAIL supply-jump`, compare the reported values with the last saved snapshot and verify the change. A scheduled retry uses the same baseline until a new snapshot succeeds. To accept a verified jump, open **Actions → daily-snapshot → Run workflow**, select `main`, and enter the evidence in `allow_jump_reason`. The collector records the reason in `validation.allowJumpReason` for the current UTC day. Scheduled runs and manual runs with a blank reason enforce the usual limits.
+
 ## Not yet included
 
 - 24h DEX volume and holder concentration. These can be rebuilt from onchain history and are planned as Dune queries (`dune/`).
