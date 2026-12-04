@@ -1,0 +1,529 @@
+{
+  "schemaVersion": 1,
+  "date": "2026-12-04",
+  "collectedAt": "2026-12-04T11:17:45.836Z",
+  "collector": {
+    "name": "cadd-watch",
+    "version": "0.1.0",
+    "gitSha": "78e9e7415a66454314dd931c6ec89a18a768d508",
+    "node": "v24.22.3"
+  },
+  "asset": {
+    "symbol": "CADD",
+    "peggedTo": "CAD",
+    "addressSource": "https://tetradg.com/legal/supported-blockchains"
+  },
+  "supply": {
+    "chains": [
+      {
+        "chain": "ethereum",
+        "chainName": "Ethereum",
+        "token": "0x16F93eBC5320C89EfC8701577efe49d14A276a06",
+        "decimals": 18,
+        "raw": "1746038100000000000000000",
+        "value": "1746038.1",
+        "anchor": {
+          "kind": "evm-block",
+          "chainId": 1,
+          "number": "26556433",
+          "hash": "0xd9b35c4194e041f4ca053d418a264a15581fe4851de6072a3095e1231d11219b",
+          "timestamp": "2026-12-04T11:16:47.000Z"
+        },
+        "sources": [
+          {
+            "rpcHost": "ethereum-rpc.publicnode.com",
+            "ok": true
+          },
+          {
+            "rpcHost": "eth.drpc.org",
+            "ok": true
+          }
+        ],
+        "crossChecked": true,
+        "method": "ERC-20 totalSupply() via eth_call at block 26556433, same block hash and identical result required from every healthy RPC; decimals() checked against the issuer page."
+      },
+      {
+        "chain": "base",
+        "chainName": "Base",
+        "token": "0x16F93eBC5320C89EfC8701577efe49d14A276a06",
+        "decimals": 18,
+        "raw": "16180205030000000000000000",
+        "value": "16180205.03",
+        "anchor": {
+          "kind": "evm-block",
+          "chainId": 8453,
+          "number": "65963423",
+          "hash": "0x18dcabca313568df720add1397dc0f39aaf51024c59575108371afa3bb290a5b",
+          "timestamp": "2026-12-04T11:17:40.000Z"
+        },
+        "sources": [
+          {
+            "rpcHost": "mainnet.base.org",
+            "ok": true
+          },
+          {
+            "rpcHost": "base-rpc.publicnode.com",
+            "ok": true
+          }
+        ],
+        "crossChecked": true,
+        "method": "ERC-20 totalSupply() via eth_call at block 65963423, same block hash and identical result required from every healthy RPC; decimals() checked against the issuer page."
+      },
+      {
+        "chain": "tempo",
+        "chainName": "Tempo",
+        "token": "0x20c000000000000000000000D65B4808c85DbB81",
+        "decimals": 6,
+        "raw": "6921202970000",
+        "value": "6921202.97",
+        "anchor": {
+          "kind": "evm-block",
+          "chainId": 4217,
+          "number": "52187889",
+          "hash": "0x86e52f78acdd363eadee9817c233fe79b847d97bf77ad0876b5b183a9ad44fc0",
+          "timestamp": "2026-12-04T11:17:39.000Z"
+        },
+        "sources": [
+          {
+            "rpcHost": "rpc.tempo.xyz",
+            "ok": true
+          },
+          {
+            "rpcHost": "tempo-mainnet.drpc.org",
+            "ok": true
+          }
+        ],
+        "crossChecked": true,
+        "method": "ERC-20 totalSupply() via eth_call at block 52187889, same block hash and identical result required from every healthy RPC; decimals() checked against the issuer page."
+      },
+      {
+        "chain": "arc",
+        "chainName": "Arc",
+        "token": "0x24Bf8ae7B8E073d766A3509C25b45a6Ad30e9046",
+        "decimals": 18,
+        "raw": "1000000000000000000",
+        "value": "1",
+        "anchor": {
+          "kind": "evm-block",
+          "chainId": 5042,
+          "number": "34596884",
+          "hash": "0x75e7e6ee589c2f53e8c829265397e1a28ea030608d4be684c417971343dda5d9",
+          "timestamp": "2026-12-04T11:17:41.000Z"
+        },
+        "sources": [
+          {
+            "rpcHost": "rpc.mainnet.arc.io",
+            "ok": true
+          },
+          {
+            "rpcHost": "rpc.blockdaemon.mainnet.arc.io",
+            "ok": true
+          }
+        ],
+        "crossChecked": true,
+        "method": "ERC-20 totalSupply() via eth_call at block 34596884, same block hash and identical result required from every healthy RPC; decimals() checked against the issuer page."
+      },
+      {
+        "chain": "solana",
+        "chainName": "Solana",
+        "token": "Az9eyxEaiZD9AX4j5nP19Cm79eyfNriTuddMSQmLNEBm",
+        "decimals": 6,
+        "raw": "82998023043",
+        "value": "82998.023043",
+        "anchor": {
+          "kind": "solana-slot",
+          "slot": 477354155,
+          "blockTime": "2026-12-04T11:17:46.000Z",
+          "crossCheckSlot": 477354156
+        },
+        "sources": [
+          {
+            "rpcHost": "api.mainnet-beta.solana.com",
+            "ok": true
+          },
+          {
+            "rpcHost": "solana-rpc.publicnode.com",
+            "ok": true
+          }
+        ],
+        "crossChecked": true,
+        "method": "SPL Token-2022 getTokenSupply at finalized commitment; cross-checked against the mint account supply via getAccountInfo (minContextSlot = primary slot) on a second RPC. Interest-bearing rate and transfer fee verified to be 0, so raw supply equals the displayed amount.",
+        "extra": {
+          "interestRateBps": 0,
+          "transferFeeBps": 0,
+          "paused": false,
+          "mintAuthority": "8of6bngvXeTW17TR9EgYEi3kJMX1FAd2Uj4b375YyoU2"
+        }
+      }
+    ],
+    "total": {
+      "value": "24930445.123043",
+      "chainsIncluded": [
+        "ethereum",
+        "base",
+        "tempo",
+        "arc",
+        "solana"
+      ],
+      "method": "Exact sum of the per-chain totalSupply values. Gross supply: no issuer, treasury or bridge balances are subtracted, because no issuer source names such addresses. Chains are read at different blocks within the same few minutes."
+    }
+  },
+  "liquidity": {
+    "pools": [
+      {
+        "chain": "base",
+        "pool": "0xd89017fe0899b0dc087d677388e5a9e5162ecad6",
+        "label": "Base CL pool CADD/USDC (factory 0x9cb2...7a76)",
+        "venueEvidence": "token0()/token1() and factory() = 0x9cb220581b91b0c83223012fe69688b92ad07a76 read onchain",
+        "anchor": {
+          "kind": "evm-block",
+          "chainId": 8453,
+          "number": "65963423",
+          "hash": "0x18dcabca313568df720add1397dc0f39aaf51024c59575108371afa3bb290a5b",
+          "timestamp": "2026-12-04T11:17:40.000Z"
+        },
+        "caddHeld": {
+          "raw": "76871889264200183358630",
+          "value": "76871.88926420018335863",
+          "decimals": 18
+        },
+        "quoteHeld": {
+          "symbol": "USDC",
+          "token": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+          "raw": "55637893547",
+          "value": "55637.893547",
+          "decimals": 6
+        },
+        "sources": [
+          {
+            "rpcHost": "mainnet.base.org",
+            "ok": true
+          },
+          {
+            "rpcHost": "base-rpc.publicnode.com",
+            "ok": true
+          }
+        ],
+        "crossChecked": true,
+        "method": "ERC-20 balanceOf(pool) for CADD and USDC at block 65963423, identical on every healthy RPC. Includes all tokens held by the pool contract (for CL pools, uncollected fees too)."
+      },
+      {
+        "chain": "base",
+        "pool": "0x36afe2acff94c3bebae8312ea36024d80af1094e",
+        "label": "Base CL pool CADD/frxUSD (factory 0x9cb2...7a76)",
+        "venueEvidence": "token0()/token1() and factory() = 0x9cb220581b91b0c83223012fe69688b92ad07a76 read onchain",
+        "anchor": {
+          "kind": "evm-block",
+          "chainId": 8453,
+          "number": "65963423",
+          "hash": "0x18dcabca313568df720add1397dc0f39aaf51024c59575108371afa3bb290a5b",
+          "timestamp": "2026-12-04T11:17:40.000Z"
+        },
+        "caddHeld": {
+          "raw": "44935510851854212786498",
+          "value": "44935.510851854212786498",
+          "decimals": 18
+        },
+        "quoteHeld": {
+          "symbol": "frxUSD",
+          "token": "0xe5020A6d073a794B6E7f05678707dE47986Fb0b6",
+          "raw": "35665713861181167511312",
+          "value": "35665.713861181167511312",
+          "decimals": 18
+        },
+        "sources": [
+          {
+            "rpcHost": "mainnet.base.org",
+            "ok": true
+          },
+          {
+            "rpcHost": "base-rpc.publicnode.com",
+            "ok": true
+          }
+        ],
+        "crossChecked": true,
+        "method": "ERC-20 balanceOf(pool) for CADD and frxUSD at block 65963423, identical on every healthy RPC. Includes all tokens held by the pool contract (for CL pools, uncollected fees too)."
+      },
+      {
+        "chain": "ethereum",
+        "pool": "0x384ca8992f955009bdd94849488e580559590157",
+        "label": "Ethereum Curve pool CADD/frxUSD",
+        "venueEvidence": "coins(0)/coins(1) read onchain",
+        "anchor": {
+          "kind": "evm-block",
+          "chainId": 1,
+          "number": "26556433",
+          "hash": "0xd9b35c4194e041f4ca053d418a264a15581fe4851de6072a3095e1231d11219b",
+          "timestamp": "2026-12-04T11:16:47.000Z"
+        },
+        "caddHeld": {
+          "raw": "187562512036148895060457",
+          "value": "187562.512036148895060457",
+          "decimals": 18
+        },
+        "quoteHeld": {
+          "symbol": "frxUSD",
+          "token": "0xCAcd6fd266aF91b8AeD52aCCc382b4e165586E29",
+          "raw": "90200399874239875079796",
+          "value": "90200.399874239875079796",
+          "decimals": 18
+        },
+        "sources": [
+          {
+            "rpcHost": "ethereum-rpc.publicnode.com",
+            "ok": true
+          },
+          {
+            "rpcHost": "eth.drpc.org",
+            "ok": true
+          }
+        ],
+        "crossChecked": true,
+        "method": "ERC-20 balanceOf(pool) for CADD and frxUSD at block 26556433, identical on every healthy RPC. Includes all tokens held by the pool contract (for CL pools, uncollected fees too)."
+      },
+      {
+        "chain": "ethereum",
+        "pool": "0x4fdccb810f22578ad6700fc10a8c9b6c1df61852",
+        "label": "Ethereum Curve pool CADD/USDC",
+        "venueEvidence": "coins(0)/coins(1) read onchain",
+        "anchor": {
+          "kind": "evm-block",
+          "chainId": 1,
+          "number": "26556433",
+          "hash": "0xd9b35c4194e041f4ca053d418a264a15581fe4851de6072a3095e1231d11219b",
+          "timestamp": "2026-12-04T11:16:47.000Z"
+        },
+        "caddHeld": {
+          "raw": "57881462627806490052763",
+          "value": "57881.462627806490052763",
+          "decimals": 18
+        },
+        "quoteHeld": {
+          "symbol": "USDC",
+          "token": "0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48",
+          "raw": "19289873934",
+          "value": "19289.873934",
+          "decimals": 6
+        },
+        "sources": [
+          {
+            "rpcHost": "ethereum-rpc.publicnode.com",
+            "ok": true
+          },
+          {
+            "rpcHost": "eth.drpc.org",
+            "ok": true
+          }
+        ],
+        "crossChecked": true,
+        "method": "ERC-20 balanceOf(pool) for CADD and USDC at block 26556433, identical on every healthy RPC. Includes all tokens held by the pool contract (for CL pools, uncollected fees too)."
+      },
+      {
+        "chain": "solana",
+        "pool": "3AfrTUBKBytUYnWNCvuoZ58U1EF1mzuVneLfGJaWNneA",
+        "label": "Solana Orca Whirlpool CADD/USDC",
+        "venueEvidence": "account owned by Orca Whirlpool program whirLbMiicVdio4qvUfM5KAg6Ct8VwpYzGff3uctyCc; token mints decoded from account data",
+        "anchor": {
+          "kind": "solana-slot",
+          "slot": 477354167,
+          "blockTime": "2026-12-04T11:17:49.000Z",
+          "crossCheckSlot": 477354167
+        },
+        "caddHeld": {
+          "raw": "78463952445",
+          "value": "78463.952445",
+          "decimals": 6
+        },
+        "quoteHeld": {
+          "symbol": "USDC",
+          "token": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+          "raw": "27851109837",
+          "value": "27851.109837",
+          "decimals": 6
+        },
+        "sources": [
+          {
+            "rpcHost": "api.mainnet-beta.solana.com",
+            "ok": true
+          },
+          {
+            "rpcHost": "solana-rpc.publicnode.com",
+            "ok": true
+          }
+        ],
+        "crossChecked": true,
+        "method": "Token balances of the pool vault accounts (decoded from the Whirlpool account) via getMultipleAccounts at finalized commitment; vault owner and mint verified."
+      }
+    ],
+    "method": "Tokens held by each verified pool contract or vault. This is not a USD TVL; quote tokens are listed separately and not converted."
+  },
+  "peg": {
+    "fx": {
+      "series": "FXUSDCAD",
+      "description": "Daily average exchange rate of the US dollar in Canadian dollars.",
+      "observationDate": "2026-12-03",
+      "usdcad": "1.4266",
+      "sameDayAsSnapshot": false,
+      "source": "https://www.bankofcanada.ca/valet/observations/FXUSDCAD/json?start_date=2026-11-24&end_date=2026-12-04"
+    },
+    "primary": {
+      "venue": "Base CL pool CADD/USDC (factory 0x9cb2...7a76)",
+      "pool": "0xd89017fe0899b0dc087d677388e5a9e5162ecad6",
+      "chain": "base",
+      "anchor": {
+        "kind": "evm-block",
+        "chainId": 8453,
+        "number": "65963423",
+        "hash": "0x18dcabca313568df720add1397dc0f39aaf51024c59575108371afa3bb290a5b",
+        "timestamp": "2026-12-04T11:17:40.000Z"
+      },
+      "sqrtPriceX96": "66317994613800314653297",
+      "usdcPerCadd": "0.700653995266992135",
+      "impliedCadPerCadd": "0.999552989647890979",
+      "method": "Spot price from slot0().sqrtPriceX96 at the pinned block: (sqrtPriceX96^2 / 2^192) x 10^(18-6) USDC per CADD, multiplied by the Bank of Canada USD/CAD daily average. Truncated to 18 decimal places."
+    },
+    "secondary": {
+      "venue": "Ethereum Curve pool CADD/USDC",
+      "pool": "0x4fdccb810f22578ad6700fc10a8c9b6c1df61852",
+      "chain": "ethereum",
+      "anchor": {
+        "kind": "evm-block",
+        "chainId": 1,
+        "number": "26556433",
+        "hash": "0xd9b35c4194e041f4ca053d418a264a15581fe4851de6072a3095e1231d11219b",
+        "timestamp": "2026-12-04T11:16:47.000Z"
+      },
+      "quoteInCadd": "1000",
+      "quoteOutUsdc": "700.727946",
+      "usdcPerCadd": "0.700727946",
+      "impliedCadPerCadd": "0.9996584877636",
+      "method": "get_dy(0, 1, 1000 CADD) at the pinned block: USDC received for selling 1000 CADD, pool fee and price impact included, divided by the amount and multiplied by the Bank of Canada USD/CAD daily average."
+    },
+    "assumptions": [
+      "1 USDC = 1 USD. USDC is not converted at a market rate.",
+      "The Bank of Canada rate is a daily average for its observation date; pool prices are point-in-time at the stated block. The two are not simultaneous.",
+      "This is an implied CAD value from thin onchain liquidity, not an exchange quote and not an issuer redemption price."
+    ]
+  },
+  "trackers": {
+    "defillama": {
+      "status": "ok",
+      "url": "https://stablecoins.llama.fi/stablecoin/387",
+      "fetchedAt": "2026-12-04T11:17:50.668Z",
+      "values": {
+        "currentChainBalances.Ethereum.peggedCAD": 1746038.0999999999,
+        "currentChainBalances.Base.peggedCAD": 16180205.03,
+        "chainCount": 2
+      },
+      "note": "Per-chain token balances as reported by DefiLlama."
+    },
+    "defillamaList": {
+      "status": "ok",
+      "url": "https://stablecoins.llama.fi/stablecoins?includePrices=true",
+      "fetchedAt": "2026-12-04T11:17:50.669Z",
+      "values": {
+        "circulating.peggedCAD": 12568112.778599378,
+        "price": 0.7011013232084495,
+        "chains": "Base,Ethereum"
+      },
+      "note": "List endpoint. In Phase 0 this field equalled the ETH+Base token count multiplied by the listed USD price, despite the peggedCAD key."
+    },
+    "dia": {
+      "status": "ok",
+      "url": "https://api.diadata.org/v1/supply/CADD",
+      "fetchedAt": "2026-12-04T11:17:50.670Z",
+      "values": {
+        "Supply": 24451190.163043,
+        "CirculatingSupply": 24451190.163043,
+        "Source": "Coingecko",
+        "Time": "2026-12-03T21:33:58.922808528Z"
+      },
+      "note": "DIA supply endpoint; DIA reports its own upstream in the Source field."
+    }
+  },
+  "issuerDisclosures": {
+    "dailyReserveReport": {
+      "status": "ok",
+      "url": "https://drive.usercontent.google.com/download?id=1F5PQvP4Uoi2ZPwsuWbKl3gtA3H-Nebz_&export=download",
+      "viewUrl": "https://drive.google.com/file/d/1F5PQvP4Uoi2ZPwsuWbKl3gtA3H-Nebz_/view",
+      "fetchedAt": "2026-12-04T11:17:50.671Z",
+      "sha256": "5afe75a02a22ff09780ae9cf5b8c9cdfb4873ba5c4e56a11c2d99b7a9dc1aabe",
+      "bytes": 58238,
+      "contentType": "application/octet-stream",
+      "httpLastModified": "Thu, 03 Dec 2026 22:12:38 GMT",
+      "archivedPath": "data/issuer/daily-reserve-report/5afe75a02a22ff09780ae9cf5b8c9cdfb4873ba5c4e56a11c2d99b7a9dc1aabe.pdf",
+      "note": "Prepared by CAD Digital Inc.; the issuer states daily reports are not independently audited or reviewed. Values are not parsed by the collector."
+    }
+  },
+  "validation": {
+    "previousSnapshot": "2026-12-03",
+    "allowJumpReason": null,
+    "checks": [
+      {
+        "name": "anchor-freshness",
+        "passed": true,
+        "blocking": true,
+        "detail": "all anchors within 900s of collectedAt"
+      },
+      {
+        "name": "supply-raw-matches-value",
+        "passed": true,
+        "blocking": true,
+        "detail": "every value equals raw / 10^decimals"
+      },
+      {
+        "name": "supply-total-is-sum",
+        "passed": true,
+        "blocking": true,
+        "detail": "sum of chains = 24930445.123043, total = 24930445.123043"
+      },
+      {
+        "name": "rpc-cross-check",
+        "passed": true,
+        "blocking": false,
+        "detail": "every onchain value matched on two RPCs"
+      },
+      {
+        "name": "supply-jump",
+        "passed": true,
+        "blocking": true,
+        "detail": "within limits vs 2026-12-03"
+      },
+      {
+        "name": "peg-band-primary",
+        "passed": true,
+        "blocking": true,
+        "detail": "0.999552989647890979 CAD vs band [0.90, 1.10]"
+      },
+      {
+        "name": "peg-band-secondary",
+        "passed": true,
+        "blocking": true,
+        "detail": "0.9996584877636 CAD vs band [0.90, 1.10]"
+      },
+      {
+        "name": "fx-same-day",
+        "passed": false,
+        "blocking": false,
+        "detail": "FX observation 2026-12-03 for snapshot 2026-12-04"
+      },
+      {
+        "name": "trackers-captured",
+        "passed": true,
+        "blocking": false,
+        "detail": "all captured"
+      },
+      {
+        "name": "issuer-report-captured",
+        "passed": true,
+        "blocking": false,
+        "detail": "captured"
+      }
+    ]
+  },
+  "deferred": [
+    "24h DEX volume: reconstructable later from onchain swap logs; covered by Dune queries (Phase 2).",
+    "Holder counts and concentration: Phase 2 (Dune)."
+  ],
+  "notes": []
+}
