@@ -43,19 +43,26 @@ export function runChecks(draft: Draft, previous: Snapshot | null, allowJumpReas
   const single = [...draft.supply.chains.filter((c) => !c.crossChecked).map((c) => c.chain), ...draft.liquidity.pools.filter((p) => !p.crossChecked).map((p) => p.pool)];
   add('rpc-cross-check', single.length === 0, single.length ? `single-source values: ${single.join(', ')}` : 'every onchain value matched on two RPCs', false);
 
-  // Day-over-day jumps.
+  // Day-over-day jumps. The total is the alarm for mints, burns and bad reads, so it always blocks.
+  // A single chain can move past the limit when supply migrates between chains (Base to Tempo in
+  // Dec 2026). When two independent RPCs agreed on that chain's value at a pinned block, the move is
+  // recorded as a warning instead of blocking the day. A single-source per-chain jump still blocks.
   if (previous) {
     const jumps: string[] = [];
+    const shifts: string[] = [];
     for (const c of draft.supply.chains) {
       const prev = previous.supply.chains.find((x) => x.chain === c.chain);
       if (!prev) continue;
       const j = supplyJump(prev.value, c.value);
-      if (j) jumps.push(`${c.chain} ${j}`);
+      if (!j) continue;
+      if (c.crossChecked) shifts.push(`${c.chain} ${j}`);
+      else jumps.push(`${c.chain} ${j} (single-source read)`);
     }
     const jt = supplyJump(previous.supply.total.value, draft.supply.total.value);
     if (jt) jumps.push(`total ${jt}`);
     if (jumps.length && allowJumpReason) add('supply-jump', true, `override (${allowJumpReason}): ${jumps.join('; ')}`);
     else add('supply-jump', jumps.length === 0, jumps.length ? jumps.join('; ') : `within limits vs ${previous.date}`);
+    add('supply-chain-shift', shifts.length === 0, shifts.length ? `cross-checked on two RPCs vs ${previous.date}: ${shifts.join('; ')}` : `no per-chain move past the limits vs ${previous.date}`, false);
   } else {
     add('supply-jump', true, 'no previous snapshot; baseline', false);
   }

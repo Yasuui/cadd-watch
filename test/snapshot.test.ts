@@ -104,6 +104,44 @@ test('runChecks: baseline passes; jump, peg-band and sum errors block', () => {
   assert.ok(blockingFailures(runChecks(draftOf(stale), null, null)).some((c) => c.name === 'anchor-freshness'));
 });
 
+test('runChecks: a cross-checked move between chains warns; a single-source one or a total jump blocks', () => {
+  // Dec 4 -> Dec 14 2026: supply moved from Base to Tempo while the total rose about 10%.
+  const setChain = (s: Snapshot, chain: string, value: string, decimals: number) => {
+    const c = s.supply.chains.find((x) => x.chain === chain)!;
+    const [whole, frac = ''] = value.split('.');
+    c.value = value;
+    c.decimals = decimals;
+    c.raw = (BigInt(whole!) * 10n ** BigInt(decimals) + BigInt((frac + '0'.repeat(decimals)).slice(0, decimals) || '0')).toString();
+  };
+  const prev = fixture();
+  prev.date = '2026-12-04';
+  setChain(prev, 'ethereum', '1746038.1', 18);
+  setChain(prev, 'base', '16180205.03', 18);
+  setChain(prev, 'tempo', '6921202.97', 6);
+  setChain(prev, 'solana', '82998.023043', 6);
+  prev.supply.total.value = '24930445.123043';
+
+  const moved = fixture();
+  setChain(moved, 'ethereum', '942038.1', 18);
+  setChain(moved, 'base', '2863125.03', 18);
+  setChain(moved, 'tempo', '23659873.48', 6);
+  setChain(moved, 'solana', '82998.023043', 6);
+  moved.supply.total.value = '27548035.633043';
+
+  const checks = runChecks(draftOf(moved), prev, null);
+  assert.deepEqual(blockingFailures(checks), []);
+  const shift = checks.find((c) => c.name === 'supply-chain-shift');
+  assert.ok(shift && !shift.passed && !shift.blocking);
+  assert.match(shift.detail, /base changed/);
+  assert.match(shift.detail, /tempo changed/);
+
+  const singleSource = structuredClone(moved);
+  singleSource.supply.chains.find((c) => c.chain === 'base')!.crossChecked = false;
+  const ss = blockingFailures(runChecks(draftOf(singleSource), prev, null)).find((c) => c.name === 'supply-jump');
+  assert.ok(ss);
+  assert.match(ss.detail, /base .*single-source read/);
+});
+
 test('raw/value mismatch blocks (decimals handling)', () => {
   const s = fixture();
   s.supply.chains[0]!.raw = '1635037580000000000'; // wrong by 10^6

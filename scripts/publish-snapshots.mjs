@@ -41,7 +41,10 @@ async function publish() {
     redirect: 'error',
     signal: AbortSignal.timeout(15000),
   });
-  if (accepted.status !== 204) throw new Error('Public archive rejected the update: ' + accepted.status);
+  if (accepted.status !== 204) {
+    const reason = (await accepted.text().catch(() => '')).replace(/\s+/g, ' ').trim().slice(0, 300);
+    throw new Error('Public archive rejected the update: ' + accepted.status + (reason ? ' (' + reason + ')' : ''));
+  }
   console.log('Public archive confirmed through ' + snapshots.at(-1).date);
 }
 
