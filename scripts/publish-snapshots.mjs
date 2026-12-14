@@ -24,6 +24,18 @@ for (const file of files) {
 }
 const body = JSON.stringify({ snapshots });
 
+// Logs the public identity claims GitHub put in the token, never the token itself, so a
+// rejection can be compared with the repository, workflow and branch the Site trusts.
+const identityClaims = ['iss', 'aud', 'sub', 'repository', 'repository_id', 'repository_owner', 'repository_owner_id', 'ref', 'workflow', 'workflow_ref', 'job_workflow_ref', 'event_name', 'environment'];
+function logIdentity(token) {
+  const part = token.split('.')[1];
+  if (!part) return console.log('GitHub OIDC token has no readable claims');
+  let claims;
+  try { claims = JSON.parse(Buffer.from(part, 'base64url').toString('utf8')); } catch { return console.log('GitHub OIDC token claims could not be decoded'); }
+  console.log('GitHub OIDC identity sent to the Site:');
+  for (const key of identityClaims) if (key in claims) console.log('  ' + key + ': ' + JSON.stringify(claims[key]));
+}
+
 async function publish() {
   const { ACTIONS_ID_TOKEN_REQUEST_URL: tokenUrl, ACTIONS_ID_TOKEN_REQUEST_TOKEN: tokenRequest } = process.env;
   if (!tokenUrl || !tokenRequest) throw new Error('GitHub Actions OIDC credentials are missing');
@@ -34,6 +46,7 @@ async function publish() {
   if (!issued.ok) throw new Error('GitHub OIDC request failed: ' + issued.status);
   const { value: token } = await issued.json();
   if (typeof token !== 'string' || !token) throw new Error('GitHub OIDC returned an invalid token');
+  logIdentity(token);
   const accepted = await fetch(endpoint, {
     method: 'POST',
     headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
@@ -43,7 +56,8 @@ async function publish() {
   });
   if (accepted.status !== 204) {
     const reason = (await accepted.text().catch(() => '')).replace(/\s+/g, ' ').trim().slice(0, 300);
-    throw new Error('Public archive rejected the update: ' + accepted.status + (reason ? ' (' + reason + ')' : ''));
+    const via = ['server', 'cf-ray', 'content-type', 'www-authenticate'].map(h => accepted.headers.get(h) ? h + '=' + accepted.headers.get(h) : '').filter(Boolean).join(', ');
+    throw new Error('Public archive rejected the update: ' + accepted.status + (reason ? ' (' + reason + ')' : ' (empty body)') + (via ? ' [' + via + ']' : ''));
   }
   console.log('Public archive confirmed through ' + snapshots.at(-1).date);
 }
