@@ -15,7 +15,7 @@ Every number comes with its source, chain, block height or slot, timestamp and m
 | `peg` | Implied CAD value per CADD | Base CL pool spot price, plus an Ethereum Curve executable quote, multiplied by the Bank of Canada `FXUSDCAD` daily average |
 | `trackers` | DefiLlama and DIA figures as they report them | Stored separately and never mixed with onchain values |
 | `issuerDisclosures` | The issuer's daily reserve report PDF | SHA-256 recorded; bytes archived once per unique hash in `data/issuer/` |
-| `validation` | Plausibility checks | Day-over-day supply jump, peg band, anchor freshness, exact total, two-RPC agreement |
+| `validation` | Plausibility checks | Day-over-day supply jump (total, plus single-source chains), cross-chain shifts as warnings, peg band, anchor freshness, exact total, two-RPC agreement |
 
 Contract addresses come only from the issuer's page (https://tetradg.com/legal/supported-blockchains), cross-checked onchain. See `docs/verification/2026-11-09.md`.
 
@@ -37,6 +37,8 @@ RPC overrides are optional (see `.env.example`). Public endpoints are used by de
 ## Automation
 
 `.github/workflows/snapshot.yml` runs daily at 22:45 UTC, with a retry at 23:30 UTC. That is after the Bank of Canada publishes its daily rate. The workflow commits only new files under `data/` to `main`, behind `scripts/check-append-only.sh`. Code changes go through pull requests, where `ci.yml` runs typecheck, tests and the append-only check.
+
+A per-chain change past the jump limits does not stop collection when two RPCs agreed on that chain's value: supply moving between chains (for example Base to Tempo) is recorded as a `supply-chain-shift` warning in the snapshot. The total, and any per-chain value read from only one RPC, still block.
 
 If collection stops at `FAIL supply-jump`, compare the reported values with the last saved snapshot and verify the change. A scheduled retry uses the same baseline until a new snapshot succeeds. To accept a verified jump, open **Actions → daily-snapshot → Run workflow**, select `main`, and enter the evidence in `allow_jump_reason`. The collector records the reason in `validation.allowJumpReason` for the current UTC day. Scheduled runs and manual runs with a blank reason enforce the usual limits.
 
