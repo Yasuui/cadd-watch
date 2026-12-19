@@ -35,4 +35,4 @@ The GitHub read only works while this repository is public. If it is private, th
 CADD_FIXTURES=/path/to/saved/responses CADD_SNAPSHOT_DIR=data/snapshots jupyter nbconvert --execute notebooks/cadd_watch.ipynb
 ```
 
-`CADD_FIXTURES` holds `llama_387.json`, `llama_price.json`, `boc_fx.json` and `llama_list_cad.json`, as saved under `cadd_watch_out/raw/` by an online run.
+`CADD_FIXTURES` can point straight at an online run's `cadd_watch_out/raw/` folder. The loader accepts plain names (`llama_387.json`) or dated ones (`llama_387_2026-12-19.json`) and uses the newest date.
