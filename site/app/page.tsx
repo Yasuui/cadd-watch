@@ -21,7 +21,8 @@ export default function Home() {
   const pools = [...s.liquidity.pools].sort((a, b) => num(b.caddHeld.value) - num(a.caddHeld.value));
   const poolCadd = pools.reduce((a, p) => a + num(p.caddHeld.value), 0);
   const peg30 = series.slice(-30).map((p) => bps(p.pegBase)).sort((a, b) => a - b);
-  const pegMedian = peg30[Math.floor(peg30.length / 2)] ?? 0;
+  const mid = Math.floor(peg30.length / 2);
+  const pegMedian = peg30.length === 0 ? 0 : peg30.length % 2 ? peg30[mid]! : (peg30[mid - 1]! + peg30[mid]!) / 2;
 
   const trackerRows = series.filter((p) => p.defillama != null || p.dia != null).slice().reverse();
   const worst = series
