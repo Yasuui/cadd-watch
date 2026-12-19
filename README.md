@@ -44,6 +44,12 @@ If collection stops at `FAIL supply-jump`, compare the reported values with the 
 
 After a successful collection, the same workflow sends a curated JSON archive to CADD Watch. GitHub OIDC authorizes the publishing job with a short-lived token. A rejected update does not change the public feed. If collection already succeeded but publication failed, dispatch a blank-reason run on `main` to retry publication for today's existing snapshot.
 
+## Analysis notebook
+
+[![Open in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/Yasuui/cadd-watch/blob/main/notebooks/cadd_watch.ipynb)
+
+`notebooks/cadd_watch.ipynb` reads the committed snapshots and compares them with public trackers, the CAD peg and other CAD stablecoins. It runs in Colab on CPU with no keys. See `notebooks/README.md`.
+
 ## Not yet included
 
 - 24h DEX volume and holder concentration. These can be rebuilt from onchain history and are planned as Dune queries (`dune/`).
