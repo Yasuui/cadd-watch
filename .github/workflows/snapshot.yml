@@ -64,10 +64,13 @@ jobs:
           git commit -m "snapshot: $(date -u +%F)"
           git push origin HEAD:main
 
+  # Optional. Runs only when the repository variable CADD_PUBLISH_ENDPOINT is set
+  # (Settings → Secrets and variables → Actions → Variables). Unset, the job is skipped
+  # and the workflow's result reflects collection alone.
   publish:
     name: Publish validated snapshot archive
     needs: snapshot
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' && vars.CADD_PUBLISH_ENDPOINT != ''
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -85,3 +88,5 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: node scripts/publish-snapshots.mjs
+        env:
+          CADD_PUBLISH_ENDPOINT: ${{ vars.CADD_PUBLISH_ENDPOINT }}

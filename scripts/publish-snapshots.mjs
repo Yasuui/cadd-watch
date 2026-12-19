@@ -2,7 +2,7 @@ import { readdir, readFile, writeFile } from 'node:fs/promises';
 import { snapshotSchema } from '../src/schema.ts';
 
 const snapshotDir = new URL('../data/snapshots/', import.meta.url);
-const endpoint = 'https://cadd-watch.yonis-d.chatgpt.site/api/publish';
+const endpoint = process.env.CADD_PUBLISH_ENDPOINT;
 const audience = 'cadd-watch-public-snapshots';
 const files = (await readdir(snapshotDir)).filter(file => /^\d{4}-\d{2}-\d{2}\.json$/.test(file)).sort();
 if (!files.length) throw new Error('No committed snapshots to publish');
@@ -25,6 +25,8 @@ for (const file of files) {
 const body = JSON.stringify({ snapshots });
 
 async function publish() {
+  if (!endpoint) throw new Error('CADD_PUBLISH_ENDPOINT is not set');
+  if (new URL(endpoint).protocol !== 'https:') throw new Error('CADD_PUBLISH_ENDPOINT must use HTTPS');
   const { ACTIONS_ID_TOKEN_REQUEST_URL: tokenUrl, ACTIONS_ID_TOKEN_REQUEST_TOKEN: tokenRequest } = process.env;
   if (!tokenUrl || !tokenRequest) throw new Error('GitHub Actions OIDC credentials are missing');
   const url = new URL(tokenUrl);
