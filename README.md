@@ -44,6 +44,14 @@ If collection stops at `FAIL supply-jump`, compare the reported values with the 
 
 Publishing is optional. When the repository variable `CADD_PUBLISH_ENDPOINT` is set, the workflow sends a curated JSON archive to that HTTPS endpoint after a successful collection, authorized by a short-lived GitHub OIDC token (audience `cadd-watch-public-snapshots`). When it is unset, the publish job is skipped and the workflow passes on collection alone. A rejected update does not change the public feed. If collection already succeeded but publication failed, dispatch a blank-reason run on `main` to retry publication for today's existing snapshot. `node scripts/publish-snapshots.mjs --export feed.json` writes the same archive locally.
 
+## Public site
+
+`site/` is the public dashboard (Next.js, static). It reads `data/snapshots/` at build time, so every daily snapshot commit to `main` redeploys it on Vercel with no publish step. It serves `/data/latest.json`, `/data/history.json`, `/data/history.csv`, `/data/snapshots/YYYY-MM-DD.json` and a citable page per day at `/snapshot/YYYY-MM-DD`.
+
+```bash
+cd site && npm ci && npm run build   # Vercel: Root Directory = site
+```
+
 ## Analysis notebook
 
 [![Open in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/Yasuui/cadd-watch/blob/main/notebooks/cadd_watch.ipynb)

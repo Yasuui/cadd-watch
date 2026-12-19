@@ -1,0 +1,82 @@
+@import 'tailwindcss';
+
+@theme {
+  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  --color-bg: #0c0d0e;
+  --color-panel: #131416;
+  --color-panel-2: #18191c;
+  --color-line: #25272b;
+  --color-line-2: #313338;
+  --color-ink: #f1f1ef;
+  --color-ink-2: #a8aaae;
+  --color-ink-3: #74777c;
+  --color-accent: #e8e3d6;
+  --color-good: #3fbf5a;
+  --color-warn: #e0a72b;
+  --color-bad: #ef6b6b;
+
+  --radius-card: 18px;
+  --radius-inner: 12px;
+  --ease-out: cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+:root {
+  color-scheme: dark;
+  /* Chain identity colours: validated for colour-vision deficiency as adjacent pairs on the dark surface. */
+  --chain-tempo: #338ced;
+  --chain-base: #e76624;
+  --chain-ethereum: #00a888;
+  --chain-solana: #d28e05;
+  --chain-arc: #e24d8b;
+}
+
+html {
+  background: var(--color-bg);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+body {
+  background:
+    radial-gradient(1200px 520px at 12% -10%, rgb(51 140 237 / 0.08), transparent 60%),
+    radial-gradient(900px 420px at 100% 0%, rgb(231 102 36 / 0.05), transparent 60%),
+    var(--color-bg);
+  color: var(--color-ink);
+  font-feature-settings: 'ss01', 'cv11';
+}
+
+.tnum { font-variant-numeric: tabular-nums; }
+
+h1, h2, h3 { text-wrap: balance; }
+p { text-wrap: pretty; }
+
+/* A card is a raised ledger page: one hairline, a faint top light, no glow. */
+.card {
+  position: relative;
+  background: linear-gradient(180deg, rgb(255 255 255 / 0.025), transparent 40%), var(--color-panel);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-card);
+  box-shadow: 0 1px 0 rgb(255 255 255 / 0.04) inset, 0 20px 40px -24px rgb(0 0 0 / 0.6);
+}
+
+/* Signature detail: the block receipt. Every number on the site can show where it was read. */
+.receipt {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.01em;
+  color: var(--color-ink-3);
+}
+.receipt a { text-decoration: underline; text-decoration-color: var(--color-line-2); text-underline-offset: 3px; }
+.receipt a:hover { color: var(--color-ink-2); text-decoration-color: currentColor; }
+
+.link { text-decoration: underline; text-decoration-color: var(--color-line-2); text-underline-offset: 4px; transition: color 150ms var(--ease-out), text-decoration-color 150ms var(--ease-out); }
+.link:hover { color: var(--color-ink); text-decoration-color: currentColor; }
+
+:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 3px; border-radius: 6px; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .rise { animation: rise 420ms var(--ease-out) both; }
+  @keyframes rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+}
