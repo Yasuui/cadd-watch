@@ -74,8 +74,8 @@ export default function Home() {
           How much CADD exists, where it lives, and whether it holds C$1.
         </h1>
         <p className="rise mt-5 max-w-[62ch] text-lg text-ink-2">
-          A daily, block-pinned record of Canada&apos;s CAD-backed stablecoin. Every figure is read straight from the chain by two
-          independent RPCs, and every figure links to the block it came from.
+          A daily, block-pinned record of Canada&apos;s CAD-backed stablecoin. Every figure is read straight from the chain, checked
+          against a second independent RPC whenever one responds, and linked to the block it came from.
         </p>
         <div className="rise mt-7 flex flex-wrap gap-3">
           <a href="/data/latest.json" className="inline-flex min-h-11 items-center rounded-xl bg-ink px-4 font-medium text-bg transition-transform hover:bg-accent active:scale-[0.98] motion-reduce:active:scale-100">
@@ -101,7 +101,7 @@ export default function Home() {
                 )}
               </span>
             }
-            receipt={<span className="receipt">Sum of {s.supply.chains.length} chains · each read by two RPCs at one block</span>}
+            receipt={<span className="receipt">Sum of {s.supply.chains.length} chains · {s.supply.chains.filter((c) => c.crossChecked).length} of {s.supply.chains.length} confirmed by two RPCs</span>}
           />
           <Stat
             label="Implied value per CADD"
@@ -131,7 +131,7 @@ export default function Home() {
         lede={
           <p>
             Daily totals from {day(series[0]!.date)}. Hatched bands are days with no validated snapshot
-            {gaps.length ? ` (${gaps.length} so far)` : ''}; the collector stops rather than record a number two RPCs could not agree on.
+            {gaps.length ? ` (${gaps.length} so far)` : ''}. The collector stops when two RPCs disagree; when only one responds it records that reading and flags it as single-source.
           </p>
         }
       >
@@ -347,9 +347,9 @@ export default function Home() {
 
 const faqs: [string, string][] = [
   ['What is CADD?', 'CADD is a payment stablecoin backed 1:1 by Canadian dollars, issued by Tetra Trust Company through its agent CAD Digital Inc. It runs on Tempo, Base, Ethereum, Solana and Arc. Contract addresses here come only from the issuer’s supported-blockchains page and are checked on-chain.'],
-  ['How is supply measured?', 'Every day at about 22:45 UTC the collector calls totalSupply() on each EVM chain and reads the mint supply on Solana. Two independent RPCs must return the same value at the same block, or the day is not recorded. The total is the exact sum of the five chains.'],
+  ['How is supply measured?', 'Every day at about 22:45 UTC the collector calls totalSupply() on each EVM chain and reads the mint supply on Solana at a pinned block. Each value is read from two independent RPCs; if they disagree the day is not recorded. If one RPC is down, the other’s reading is kept and marked single-source, and the table shows it as “1 RPC”. The total is the exact sum of the five chains.'],
   ['Why does the peg use the Bank of Canada rate?', 'On-chain pools price CADD in USD stablecoins. Multiplying by the Bank of Canada’s published USD/CAD daily average gives the value in Canadian dollars, which is what the peg promises. We assume 1 USDC equals 1 USD.'],
-  ['Why are some days missing?', 'The collector refuses to save a day when two RPCs disagree or when supply jumps past a safety limit without a recorded, verified reason. A missing day is shown as a gap, never filled in.'],
+  ['Why are some days missing?', 'The collector refuses to save a day when two responding RPCs disagree or when supply jumps past a safety limit without a recorded, verified reason. A missing day is shown as a gap, never filled in.'],
   ['Is this affiliated with the issuer or Wealthsimple?', 'No. CADD Watch is an independent public record built from open blockchain data and public disclosures. It is not investment advice.'],
   ['How often does the site update?', 'Each daily snapshot is committed to the public GitHub repository, and every commit rebuilds this site. The status at the top shows how long ago the latest collection ran.'],
 ];

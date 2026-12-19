@@ -123,7 +123,9 @@ function defillamaTotal(s: RawSnapshot): number | null {
   const v = s.trackers.defillama.values;
   if (s.trackers.defillama.status !== 'ok' || !v) return null;
   const parts = Object.entries(v).filter(([k]) => k.startsWith('currentChainBalances.')).map(([, x]) => num(x));
-  return parts.length ? parts.reduce((a, b) => a + (Number.isFinite(b) ? b : 0), 0) : null;
+  // A missing chain balance makes the tracker's total unknown, not smaller: never sum it as zero.
+  if (!parts.length || parts.some((x) => !Number.isFinite(x))) return null;
+  return parts.reduce((a, b) => a + b, 0);
 }
 
 function diaTotal(s: RawSnapshot): number | null {

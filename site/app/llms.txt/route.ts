@@ -8,7 +8,7 @@ export function GET() {
   const url = siteUrl();
   const body = `# CADD Watch
 
-> Independent daily record of CADD, the CAD-backed stablecoin issued by Tetra Trust Company via CAD Digital Inc. Supply on every chain, the peg in CAD terms, pool liquidity and public-tracker accuracy, each read on-chain at a pinned block by two RPCs.
+> Independent daily record of CADD, the CAD-backed stablecoin issued by Tetra Trust Company via CAD Digital Inc. Supply on every chain, the peg in CAD terms, pool liquidity and public-tracker accuracy, each read on-chain at a pinned block and cross-checked against a second RPC when one responds (single-source readings are flagged).
 
 Latest snapshot: ${s.date}, total supply ${num(s.supply.total.value).toFixed(2)} CADD.
 
