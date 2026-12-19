@@ -42,7 +42,7 @@ A per-chain change past the jump limits does not stop collection when two RPCs a
 
 If collection stops at `FAIL supply-jump`, compare the reported values with the last saved snapshot and verify the change. A scheduled retry uses the same baseline until a new snapshot succeeds. To accept a verified jump, open **Actions → daily-snapshot → Run workflow**, select `main`, and enter the evidence in `allow_jump_reason`. The collector records the reason in `validation.allowJumpReason` for the current UTC day. Scheduled runs and manual runs with a blank reason enforce the usual limits.
 
-After a successful collection, the same workflow sends a curated JSON archive to CADD Watch. GitHub OIDC authorizes the publishing job with a short-lived token. A rejected update does not change the public feed. If collection already succeeded but publication failed, dispatch a blank-reason run on `main` to retry publication for today's existing snapshot.
+Publishing is optional. When the repository variable `CADD_PUBLISH_ENDPOINT` is set, the workflow sends a curated JSON archive to that HTTPS endpoint after a successful collection, authorized by a short-lived GitHub OIDC token (audience `cadd-watch-public-snapshots`). When it is unset, the publish job is skipped and the workflow passes on collection alone. A rejected update does not change the public feed. If collection already succeeded but publication failed, dispatch a blank-reason run on `main` to retry publication for today's existing snapshot. `node scripts/publish-snapshots.mjs --export feed.json` writes the same archive locally.
 
 ## Analysis notebook
 
