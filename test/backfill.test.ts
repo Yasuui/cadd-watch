@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { findGaps } from '../src/backfill.ts';
 import { reconstructedSchema } from '../src/backfill/schema.ts';
-import { netMintDelta, supplyAtSlot, verifyHistory, type SupplyHistory } from '../src/backfill/solanaHistory.ts';
+import { netMintDelta, slotAtOrBefore, supplyAtSlot, verifyHistory, type SupplyHistory } from '../src/backfill/solanaHistory.ts';
 import { reconstructedChecks, type ReconstructedDraft } from '../src/backfill/validate.ts';
 import { blockAtOrBefore } from '../src/rpc/evm.ts';
 import type { Snapshot } from '../src/schema.ts';
@@ -117,5 +117,35 @@ test('blockAtOrBefore: uneven block times still give the exact last block, in fe
     for (let n = 0n; n <= 20_000n; n++) if (ts(n) <= target) want = n;
     assert.equal(got, want, `target ${target}`);
     assert.ok(reads <= 40, `target ${target} took ${reads} reads`);
+  }
+});
+
+test('slotAtOrBefore: finds the last produced slot before the target, stepping over skipped slots', async () => {
+  const time = (slot: number) => 1_000_000 + Math.floor(slot * 0.4);
+  const skipped = (slot: number) => slot % 7 === 0;
+  const realFetch = globalThis.fetch;
+  let calls = 0;
+  globalThis.fetch = (async (_url: unknown, init: { body: string }) => {
+    calls++;
+    const { params } = JSON.parse(init.body) as { params: [number] };
+    const slot = params[0];
+    const body = skipped(slot)
+      ? { jsonrpc: '2.0', id: 1, error: { code: -32009, message: `Slot ${slot} was skipped` } }
+      : { jsonrpc: '2.0', id: 1, result: time(slot) };
+    return new Response(JSON.stringify(body), { status: 200 });
+  }) as typeof fetch;
+  try {
+    const lo = { slot: 101, blockTime: time(101) };
+    const hi = { slot: 900_001, blockTime: time(900_001) };
+    for (const target of [time(101) + 5, time(450_000), time(899_000) + 0]) {
+      calls = 0;
+      const got = await slotAtOrBefore('https://rpc.test', target, lo, hi);
+      assert.ok(got.blockTime <= target, 'never after the target');
+      assert.ok(!skipped(got.slot), 'a produced slot');
+      assert.ok(target - got.blockTime <= 1, `within a second of the target (got ${got.blockTime} for ${target})`);
+      assert.ok(calls < 200, `took ${calls} calls`);
+    }
+  } finally {
+    globalThis.fetch = realFetch;
   }
 });

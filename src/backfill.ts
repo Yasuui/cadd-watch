@@ -81,15 +81,20 @@ function collectorInfo(): Reconstructed['collector'] {
   return { name: 'cadd-watch', version: pkg.version, gitSha, node: process.version };
 }
 
-function solanaPoint(s: Snapshot): { slot: number; raw: bigint } {
+function solanaPoint(s: Snapshot): { slot: number; raw: bigint; blockTime: number; crossChecked: boolean } {
   const e = s.supply.chains.find((c) => c.chain === 'solana');
   if (!e || e.anchor.kind !== 'solana-slot') throw new Error(`${s.date}: no Solana slot anchor`);
-  return { slot: e.anchor.slot, raw: BigInt(e.raw) };
+  return { slot: e.anchor.slot, raw: BigInt(e.raw), blockTime: Math.floor(Date.parse(e.anchor.blockTime) / 1000), crossChecked: e.crossChecked };
 }
 
-async function solanaEntry(sol: SolanaChainConfig, h: SupplyHistory, targetUnix: number, before: Snapshot): Promise<SupplyEntry> {
+async function solanaEntry(sol: SolanaChainConfig, h: SupplyHistory, targetUnix: number, before: Snapshot, after: Snapshot): Promise<SupplyEntry> {
   const primary = sol.rpcs[0] as string;
-  const at = await slotAtOrBefore(primary, targetUnix, h.fromSlot, h.toSlot);
+  const a = solanaPoint(before), b = solanaPoint(after);
+  const at = await slotAtOrBefore(primary, targetUnix, { slot: a.slot, blockTime: a.blockTime }, { slot: b.slot, blockTime: b.blockTime });
+  // Cross-check basis: a second RPC returned the same transaction set, or, when none serves that
+  // much history, the supply never changed and both bracketing values were two-RPC confirmed on the day.
+  const bracketConfirmed = h.events.length === 0 && a.raw === b.raw && a.crossChecked && b.crossChecked;
+  const crossCheckBasis = h.signatureSetCrossChecked ? 'second-rpc-transaction-set' : bracketConfirmed ? 'unchanged-between-two-rpc-confirmed-snapshots' : 'none';
   const raw = supplyAtSlot(h, at.slot);
   const prev = before.supply.chains.find((c) => c.chain === 'solana');
   return {
@@ -101,15 +106,17 @@ async function solanaEntry(sol: SolanaChainConfig, h: SupplyHistory, targetUnix:
     value: formatUnits(raw, sol.decimals),
     anchor: { kind: 'solana-slot', slot: at.slot, blockTime: new Date(at.blockTime * 1000).toISOString() },
     sources: h.sources,
-    crossChecked: h.signatureSetCrossChecked,
+    crossChecked: crossCheckBasis !== 'none',
     method:
       `Replayed from history: the supply recorded at slot ${h.fromSlot} plus the net token-balance change of every successful transaction ` +
       `referencing the mint up to slot ${at.slot}. The replay over [${h.fromSlot}, ${h.toSlot}] (${h.transactionsChecked} transactions, ` +
-      `${h.events.length} that changed supply) reproduces the later recorded supply exactly. Cross-checked means a second RPC returned the same transaction set.`,
+      `${h.events.length} that changed supply) reproduces the later recorded supply exactly. Cross-checked means a second RPC returned the same transaction set, or, when no second RPC serves that history, ` +
+      `that the supply did not change and equals the values two RPCs agreed on in the snapshots of ${before.date} and ${after.date} (see extra.crossCheckBasis).`,
     extra: {
       provenFromSlot: h.fromSlot,
       provenToSlot: h.toSlot,
       transactionsChecked: h.transactionsChecked,
+      crossCheckBasis,
       supplyChangingTransactions: h.events.length,
       interestRateBps: (prev?.extra?.interestRateBps as number | null | undefined) ?? null,
       transferFeeBps: (prev?.extra?.transferFeeBps as number | null | undefined) ?? null,
@@ -121,6 +128,7 @@ async function reconstructDay(
   date: string,
   gap: { before: string; after: string },
   before: Snapshot,
+  after: Snapshot,
   history: SupplyHistory,
   previousTotal: { date: string; value: string } | null,
 ): Promise<Reconstructed> {
@@ -148,7 +156,7 @@ async function reconstructDay(
     const e = await evmSupply(session(c.id));
     byChain.set(c.id, { ...e, method: `${e.method} Reconstructed from archive state: the block is the last one at or before ${targetTime}.` });
   }));
-  byChain.set('solana', await solanaEntry(sol, history, targetUnix, before));
+  byChain.set('solana', await solanaEntry(sol, history, targetUnix, before, after));
   const supplyChains = cfg.map((c) => {
     const e = byChain.get(c.id);
     if (!e) throw new Error(`missing supply for ${c.id}`);
@@ -174,7 +182,7 @@ async function reconstructDay(
       method:
         `EVM values are read at the last block at or before ${targetTime} (the scheduled collection time) from archive state, with the same block hash and identical results required from two RPCs. ` +
         `Solana supply is replayed from the mint's transaction history between the recorded snapshots of ${gap.before} and ${gap.after}. FX is the Bank of Canada observation for the day, as in a daily snapshot.`,
-      bracket: gap,
+      bracket: { before: gap.before, after: gap.after },
       notCaptured: [
         'Solana Orca Whirlpool vault balances: Solana accounts cannot be read at a past slot.',
         'DefiLlama and DIA tracker figures: they publish current values, not what they reported on this day.',
@@ -227,10 +235,11 @@ async function main(): Promise<number> {
   let written = 0;
   for (const gap of gaps) {
     const before = readSnapshot(snapshotsDir, gap.before);
+    const after = readSnapshot(snapshotsDir, gap.after);
     console.log(`gap ${gap.days[0]}..${gap.days[gap.days.length - 1]} (${gap.days.length} days) between ${gap.before} and ${gap.after}`);
     let history: SupplyHistory;
     try {
-      history = await replaySupply(sol, solanaPoint(before), solanaPoint(readSnapshot(snapshotsDir, gap.after)), extraRpcs('solana'));
+      history = await replaySupply(sol, solanaPoint(before), solanaPoint(after), extraRpcs('solana'));
       console.log(`  Solana replay: ${history.transactionsChecked} transactions, ${history.events.length} changed supply, reconciles; second RPC ${history.signatureSetCrossChecked ? 'agrees' : 'not confirmed'} (${history.sources.map((s) => `${s.rpcHost}:${s.ok ? 'ok' : s.error}`).join(', ')})`);
     } catch (err) {
       console.error(`  FAIL Solana replay: ${(err as Error).message}`);
@@ -240,7 +249,7 @@ async function main(): Promise<number> {
     let previousTotal: { date: string; value: string } | null = { date: before.date, value: before.supply.total.value };
     for (const date of gap.days) {
       try {
-        const r = await reconstructDay(date, gap, before, history, previousTotal);
+        const r = await reconstructDay(date, gap, before, after, history, previousTotal);
         for (const c of r.validation.checks) if (!c.passed) console.error(`  ${date} ${c.blocking ? 'FAIL' : 'WARN'} ${c.name}: ${c.detail}`);
         if (blockingFailures(r.validation.checks).length) {
           failed++;

@@ -147,28 +147,46 @@ export async function replaySupply(
   };
 }
 
-/** Latest produced slot at or before targetUnix within [lo, hi]. Skipped slots are stepped over. */
-export async function slotAtOrBefore(url: string, targetUnix: number, lo: number, hi: number): Promise<{ slot: number; blockTime: number }> {
+/**
+ * Latest produced slot at or before targetUnix, between two known (slot, blockTime) points.
+ * Slots are ~400 ms apart, so it interpolates, then steps; skipped slots are stepped over and
+ * rate limits are waited out.
+ */
+export async function slotAtOrBefore(
+  url: string,
+  targetUnix: number,
+  lo: { slot: number; blockTime: number },
+  hi: { slot: number; blockTime: number },
+): Promise<{ slot: number; blockTime: number }> {
+  if (targetUnix < lo.blockTime || targetUnix >= hi.blockTime) throw new Error('Solana: target is outside the bracketing snapshots');
   const timeOf = async (slot: number): Promise<{ slot: number; blockTime: number }> => {
-    for (let s = slot; s > slot - 64 && s >= lo; s--) {
-      try {
-        const t = await getBlockTime(url, s);
-        if (t !== null) return { slot: s, blockTime: t };
-      } catch {
-        // skipped or unavailable slot: step back
+    for (let s = slot; s > slot - 32 && s > lo.slot; s--) {
+      for (let attempt = 0; attempt < 6; attempt++) {
+        try {
+          const t = await getBlockTime(url, s);
+          if (t === null) break; // no block at this slot
+          return { slot: s, blockTime: t };
+        } catch (err) {
+          const msg = (err as Error).message;
+          if (!/429|Too many|timeout|aborted|fetch failed/i.test(msg)) break; // skipped slot: step back
+          await sleep(Math.min(30_000, 2000 * 2 ** attempt));
+        }
       }
     }
-    throw new Error(`Solana: no block time found near slot ${slot}`);
+    return lo;
   };
-  let a = await timeOf(lo);
-  if (a.blockTime > targetUnix) throw new Error('Solana: target is before the proven range');
-  let b = hi;
-  while (b - a.slot > 1) {
-    const mid = Math.floor((a.slot + b) / 2);
+  let a = lo, b = hi;
+  for (let step = 0; b.slot - a.slot > 1 && step < 60; step++) {
+    let mid = step % 2 === 0
+      ? a.slot + Math.floor(((b.slot - a.slot) * (targetUnix - a.blockTime)) / Math.max(1, b.blockTime - a.blockTime))
+      : Math.floor((a.slot + b.slot) / 2);
+    mid = Math.min(b.slot - 1, Math.max(a.slot + 1, mid));
     const m = await timeOf(mid);
-    if (m.slot <= a.slot) { b = mid; continue; }
+    if (m.slot <= a.slot) { b = { slot: mid, blockTime: b.blockTime }; continue; }
     if (m.blockTime <= targetUnix) a = m;
-    else b = m.slot;
+    else b = m;
+    await sleep(150);
   }
+  if (a.slot === lo.slot && targetUnix - lo.blockTime > 900) throw new Error(`Solana: could not locate a slot near ${new Date(targetUnix * 1000).toISOString()}`);
   return a;
 }
