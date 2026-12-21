@@ -1,5 +1,9 @@
 # cadd-watch
 
+**[Live dashboard](https://cadd-watch.vercel.app)** · [Latest snapshot (JSON)](https://cadd-watch.vercel.app/data/latest.json) · [History (CSV)](https://cadd-watch.vercel.app/data/history.csv) · [Colab notebook](https://colab.research.google.com/github/Yasuui/cadd-watch/blob/main/notebooks/cadd_watch.ipynb)
+
+[![daily-snapshot](https://github.com/Yasuui/cadd-watch/actions/workflows/snapshot.yml/badge.svg)](https://github.com/Yasuui/cadd-watch/actions/workflows/snapshot.yml) [![ci](https://github.com/Yasuui/cadd-watch/actions/workflows/ci.yml/badge.svg)](https://github.com/Yasuui/cadd-watch/actions/workflows/ci.yml) [![last snapshot](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fcadd-watch.vercel.app%2Fdata%2Flatest.json&query=%24.date&label=last%20snapshot&color=2F5BEA)](https://cadd-watch.vercel.app)
+
 A citable, dated onchain baseline for CADD, the CAD stablecoin issued by Tetra Trust Company and administered by CAD Digital Inc. It keeps a daily record that starts on 2026-11-10.
 
 Every number comes with its source, chain, block height or slot, timestamp and method. This is data and methodology only: no investment advice, no price predictions.
