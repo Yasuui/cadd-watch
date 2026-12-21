@@ -10,6 +10,8 @@ import { getBlockTime } from '../rpc/solana.ts';
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const PAGE = 1000;
 const MAX_PAGES = 60;
+/** Highest transaction version this replay can read (v1 transactions are live on mainnet). */
+const MAX_TX_VERSION = 1;
 
 export interface TokenBalance { mint: string; accountIndex: number; uiTokenAmount: { amount: string } }
 export interface TxMeta { err: unknown; preTokenBalances?: TokenBalance[] | null; postTokenBalances?: TokenBalance[] | null }
@@ -68,6 +70,27 @@ async function signaturesInRange(url: string, mint: string, fromSlot: number, to
   throw new Error(`${hostOf(url)}: more than ${MAX_PAGES * PAGE} signatures to page through; refusing a partial replay`);
 }
 
+/**
+ * getTransaction with patient backoff. Public RPCs rate-limit this call hard (HTTP 429), so a
+ * transaction is retried on each RPC in turn with growing waits before the replay gives up.
+ */
+async function fetchTransaction(rpcs: string[], signature: string): Promise<{ meta: TxMeta | null } | null> {
+  let last: unknown;
+  for (let attempt = 0; attempt < 8; attempt++) {
+    const url = rpcs[attempt % rpcs.length] as string;
+    try {
+      return await jsonRpc<{ meta: TxMeta | null } | null>(url, 'getTransaction', [
+        signature,
+        { encoding: 'jsonParsed', maxSupportedTransactionVersion: MAX_TX_VERSION, commitment: 'finalized' },
+      ], 1);
+    } catch (err) {
+      last = err;
+      await sleep(Math.min(30_000, 1500 * 2 ** attempt));
+    }
+  }
+  throw last instanceof Error ? last : new Error(String(last));
+}
+
 export async function replaySupply(
   c: SolanaChainConfig,
   from: { slot: number; raw: bigint },
@@ -94,16 +117,16 @@ export async function replaySupply(
     }
   }
 
+  console.log(`  Solana: ${sigs.length} successful transactions reference the mint in (${from.slot}, ${to.slot}]`);
+  const rpcs = [primary, ...(secondary ? [secondary] : [])];
   const events: SupplyEvent[] = [];
-  for (const s of sigs) {
-    const tx = await jsonRpc<{ meta: TxMeta | null } | null>(primary, 'getTransaction', [
-      s.signature,
-      { encoding: 'jsonParsed', maxSupportedTransactionVersion: 0, commitment: 'finalized' },
-    ]);
+  for (const [i, s] of sigs.entries()) {
+    const tx = await fetchTransaction(rpcs, s.signature);
     if (!tx?.meta) throw new Error(`Solana: transaction ${s.signature} has no metadata; refusing a partial replay`);
     const delta = netMintDelta(tx.meta, c.mint);
     if (delta !== 0n) events.push({ slot: s.slot, signature: s.signature, delta });
-    await sleep(120);
+    if ((i + 1) % 100 === 0) console.log(`  Solana: ${i + 1}/${sigs.length} transactions read`);
+    await sleep(250);
   }
   events.sort((x, y) => x.slot - y.slot);
   verifyHistory(from.raw, to.raw, events);
