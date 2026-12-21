@@ -45,6 +45,11 @@ jobs:
           TEMPO_RPC_URL_FALLBACK: ${{ secrets.TEMPO_RPC_URL_FALLBACK }}
           ARC_RPC_URL: ${{ secrets.ARC_RPC_URL }}
           ARC_RPC_URL_FALLBACK: ${{ secrets.ARC_RPC_URL_FALLBACK }}
+          BACKFILL_ETHEREUM_RPC_URLS: ${{ secrets.BACKFILL_ETHEREUM_RPC_URLS }}
+          BACKFILL_BASE_RPC_URLS: ${{ secrets.BACKFILL_BASE_RPC_URLS }}
+          BACKFILL_TEMPO_RPC_URLS: ${{ secrets.BACKFILL_TEMPO_RPC_URLS }}
+          BACKFILL_ARC_RPC_URLS: ${{ secrets.BACKFILL_ARC_RPC_URLS }}
+          BACKFILL_SOLANA_RPC_URLS: ${{ secrets.BACKFILL_SOLANA_RPC_URLS }}
         run: node src/backfill.ts --gaps
       - name: Append-only guard
         run: scripts/check-append-only.sh working

@@ -95,33 +95,38 @@ export async function replaySupply(
   c: SolanaChainConfig,
   from: { slot: number; raw: bigint },
   to: { slot: number; raw: bigint },
+  extraRpcs: string[] = [],
 ): Promise<SupplyHistory> {
-  const [primary, secondary] = c.rpcs;
+  const rpcs = [...new Set([...c.rpcs, ...extraRpcs])];
+  const primary = rpcs[0];
   if (!primary) throw new Error('Solana: no RPC configured');
   const sources: SupplyHistory['sources'] = [];
   const sigs = await signaturesInRange(primary, c.mint, from.slot, to.slot);
   sources.push({ rpcHost: hostOf(primary), ok: true });
 
+  // Cross-check the transaction set on the first other RPC that serves this much history.
   let signatureSetCrossChecked = false;
-  if (secondary) {
+  let confirmedBy: string | undefined;
+  for (const url of rpcs.slice(1)) {
     try {
-      const other = await signaturesInRange(secondary, c.mint, from.slot, to.slot);
+      const other = await signaturesInRange(url, c.mint, from.slot, to.slot);
       const a = new Set(sigs.map((s) => s.signature));
       const b = new Set(other.map((s) => s.signature));
-      const same = a.size === b.size && [...a].every((x) => b.has(x));
-      if (!same) throw new Error(`signature sets differ (${a.size} vs ${b.size})`);
+      if (a.size !== b.size || ![...a].every((x) => b.has(x))) throw new Error(`signature sets differ (${a.size} vs ${b.size}); history not served this far back`);
       signatureSetCrossChecked = true;
-      sources.push({ rpcHost: hostOf(secondary), ok: true });
+      confirmedBy = url;
+      sources.push({ rpcHost: hostOf(url), ok: true });
+      break;
     } catch (err) {
-      sources.push({ rpcHost: hostOf(secondary), ok: false, error: (err as Error).message });
+      sources.push({ rpcHost: hostOf(url), ok: false, error: (err as Error).message.slice(0, 200) });
     }
   }
 
   console.log(`  Solana: ${sigs.length} successful transactions reference the mint in (${from.slot}, ${to.slot}]`);
-  const rpcs = [primary, ...(secondary ? [secondary] : [])];
+  const txRpcs = confirmedBy ? [primary, confirmedBy] : [primary];
   const events: SupplyEvent[] = [];
   for (const [i, s] of sigs.entries()) {
-    const tx = await fetchTransaction(rpcs, s.signature);
+    const tx = await fetchTransaction(txRpcs, s.signature);
     if (!tx?.meta) throw new Error(`Solana: transaction ${s.signature} has no metadata; refusing a partial replay`);
     const delta = netMintDelta(tx.meta, c.mint);
     if (delta !== 0n) events.push({ slot: s.slot, signature: s.signature, delta });

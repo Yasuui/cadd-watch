@@ -32,6 +32,24 @@ const snapshotsDir = join(repoRoot, 'data', 'snapshots');
 const backfillDir = join(repoRoot, 'data', 'backfill');
 export const TARGET_UTC = '22:45:00';
 
+/**
+ * Extra public RPCs tried for archive state and Solana history, after the daily collector's own
+ * (which are pruned or history-limited for past days). Each is probed before use and only kept if
+ * it serves the past block or slot range; hosts only are recorded. Override with a comma-separated
+ * BACKFILL_<CHAIN>_RPC_URLS, e.g. a keyed archive endpoint stored as a repository secret.
+ */
+const ARCHIVE_RPCS: Record<string, string[]> = {
+  ethereum: ['https://eth.drpc.org', 'https://eth.llamarpc.com', 'https://1rpc.io/eth'],
+  base: ['https://base.drpc.org', 'https://base.llamarpc.com', 'https://1rpc.io/base'],
+  tempo: ['https://tempo-mainnet.drpc.org'],
+  arc: [],
+  solana: ['https://solana.drpc.org'],
+};
+export function extraRpcs(chain: string): string[] {
+  const env = process.env[`BACKFILL_${chain.toUpperCase()}_RPC_URLS`]?.split(',').map((u) => u.trim()).filter(Boolean) ?? [];
+  return [...env, ...(ARCHIVE_RPCS[chain] ?? [])];
+}
+
 export function listBackfillDates(dir: string): string[] {
   if (!existsSync(dir)) return [];
   return readdirSync(dir).map((f) => /^(\d{4}-\d{2}-\d{2})\.json$/.exec(f)?.[1]).filter((d): d is string => Boolean(d)).sort();
@@ -117,7 +135,7 @@ async function reconstructDay(
   const notes: string[] = [];
 
   const sessions = new Map<EvmChainId, EvmSession>();
-  await Promise.all(evm.map(async (c) => sessions.set(c.id, await EvmSession.openAt(c, targetUnix))));
+  await Promise.all(evm.map(async (c) => sessions.set(c.id, await EvmSession.openAt(c, targetUnix, extraRpcs(c.id)))));
   for (const s of sessions.values()) notes.push(...s.notes);
   const session = (id: EvmChainId) => {
     const s = sessions.get(id);
@@ -212,7 +230,7 @@ async function main(): Promise<number> {
     console.log(`gap ${gap.days[0]}..${gap.days[gap.days.length - 1]} (${gap.days.length} days) between ${gap.before} and ${gap.after}`);
     let history: SupplyHistory;
     try {
-      history = await replaySupply(sol, solanaPoint(before), solanaPoint(readSnapshot(snapshotsDir, gap.after)));
+      history = await replaySupply(sol, solanaPoint(before), solanaPoint(readSnapshot(snapshotsDir, gap.after)), extraRpcs('solana'));
       console.log(`  Solana replay: ${history.transactionsChecked} transactions, ${history.events.length} changed supply, reconciles; second RPC ${history.signatureSetCrossChecked ? 'agrees' : 'not confirmed'} (${history.sources.map((s) => `${s.rpcHost}:${s.ok ? 'ok' : s.error}`).join(', ')})`);
     } catch (err) {
       console.error(`  FAIL Solana replay: ${(err as Error).message}`);

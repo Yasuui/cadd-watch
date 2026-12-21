@@ -143,12 +143,26 @@ export class EvmSession {
    * reconstruct a past day: every eth_call then needs archive state, and the same block hash
    * and identical results are still required from every healthy RPC.
    */
-  static async openAt(chain: EvmChainConfig, targetUnix: number): Promise<EvmSession> {
-    const { healthy, notes } = await healthyRpcs(chain);
-    const primary = healthy[0] as string;
-    const head = BigInt(await jsonRpc<string>(primary, 'eth_blockNumber', []));
+  static async openAt(chain: EvmChainConfig, targetUnix: number, extraRpcs: string[] = []): Promise<EvmSession> {
+    const withExtras = { ...chain, rpcs: [...new Set([...chain.rpcs, ...extraRpcs])] };
+    const { healthy, notes } = await healthyRpcs(withExtras);
+    // Keep only RPCs that serve archive state: a block and an eth_call well behind head.
+    const head = BigInt(await jsonRpc<string>(healthy[0] as string, 'eth_blockNumber', []));
+    const archive: string[] = [];
+    for (const url of healthy) {
+      try {
+        const probe = await blockAtOrBefore((b) => getBlock(url, b), head, targetUnix);
+        await jsonRpc<string>(url, 'eth_call', [{ to: chain.token, data: SELECTORS.totalSupply }, '0x' + probe.toString(16)], 1);
+        archive.push(url);
+      } catch (err) {
+        notes.push(`${chain.name}: RPC ${hostOf(url)} cannot serve archive state: ${(err as Error).message.slice(0, 160)}`);
+      }
+      if (archive.length === 2) break;
+    }
+    const primary = archive[0];
+    if (!primary) throw new Error(`${chain.name}: no RPC serves archive state for ${new Date(targetUnix * 1000).toISOString()} (${notes.join('; ')})`);
     const n = await blockAtOrBefore((b) => getBlock(primary, b), head, targetUnix);
-    return EvmSession.pin(chain, healthy, notes, n);
+    return EvmSession.pin(chain, archive, notes, n);
   }
 
   private static async pin(chain: EvmChainConfig, healthy: string[], notes: string[], n: bigint): Promise<EvmSession> {
