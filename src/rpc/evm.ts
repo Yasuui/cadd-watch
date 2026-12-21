@@ -92,26 +92,55 @@ async function healthyRpcs(chain: EvmChainConfig): Promise<{ healthy: string[]; 
 }
 
 /**
- * Binary search for the highest block number <= head whose timestamp is <= targetUnix.
- * Throws if the target is before genesis or after head. About log2(head) block reads.
+ * Highest block number <= head whose timestamp is <= targetUnix. Interpolates on timestamps
+ * (blocks are roughly evenly spaced) and falls back to bisection, so it needs a handful of
+ * reads instead of log2(head). Throws if the target is before genesis or not before head.
  */
 export async function blockAtOrBefore(
   read: (n: bigint) => Promise<{ timestamp: number }>,
   head: bigint,
   targetUnix: number,
 ): Promise<bigint> {
-  if ((await read(head)).timestamp <= targetUnix) {
-    throw new Error(`target ${new Date(targetUnix * 1000).toISOString()} is not before the chain head`);
-  }
+  let hi = head;
+  let tHi = (await read(hi)).timestamp;
+  if (tHi <= targetUnix) throw new Error(`target ${new Date(targetUnix * 1000).toISOString()} is not before the chain head`);
   let lo = 0n;
-  let hi = head; // invariant: ts(lo) <= target < ts(hi), once lo is checked
-  if ((await read(lo)).timestamp > targetUnix) throw new Error('target is before genesis');
-  while (hi - lo > 1n) {
-    const mid = (lo + hi) / 2n;
-    if ((await read(mid)).timestamp <= targetUnix) lo = mid;
-    else hi = mid;
+  let tLo = (await read(lo)).timestamp;
+  if (tLo > targetUnix) throw new Error('target is before genesis');
+  // invariant: ts(lo) <= target < ts(hi)
+  for (let step = 0; hi - lo > 1n; step++) {
+    let mid: bigint;
+    if (step % 2 === 0 && tHi > tLo) {
+      mid = lo + ((hi - lo) * BigInt(targetUnix - tLo)) / BigInt(tHi - tLo);
+      if (mid <= lo) mid = lo + 1n;
+      if (mid >= hi) mid = hi - 1n;
+    } else {
+      mid = (lo + hi) / 2n;
+    }
+    const t = (await read(mid)).timestamp;
+    if (t <= targetUnix) { lo = mid; tLo = t; } else { hi = mid; tHi = t; }
   }
   return lo;
+}
+
+const archiveRpcCache = new Map<string, Promise<{ archive: string[]; notes: string[]; head: bigint }>>();
+
+/** RPCs (at most two) that serve a block and an eth_call at `targetUnix`. Probed once per chain per run. */
+async function probeArchiveRpcs(chain: EvmChainConfig, targetUnix: number): Promise<{ archive: string[]; notes: string[]; head: bigint }> {
+  const { healthy, notes } = await healthyRpcs(chain);
+  const head = BigInt(await jsonRpc<string>(healthy[0] as string, 'eth_blockNumber', []));
+  const archive: string[] = [];
+  for (const url of healthy) {
+    try {
+      const probe = await blockAtOrBefore((b) => getBlock(url, b), head, targetUnix);
+      await jsonRpc<string>(url, 'eth_call', [{ to: chain.token, data: SELECTORS.totalSupply }, '0x' + probe.toString(16)], 1);
+      archive.push(url);
+    } catch (err) {
+      notes.push(`${chain.name}: RPC ${hostOf(url)} cannot serve archive state: ${(err as Error).message.slice(0, 160)}`);
+    }
+    if (archive.length === 2) break;
+  }
+  return { archive, notes, head };
 }
 
 /**
@@ -144,25 +173,17 @@ export class EvmSession {
    * and identical results are still required from every healthy RPC.
    */
   static async openAt(chain: EvmChainConfig, targetUnix: number, extraRpcs: string[] = []): Promise<EvmSession> {
-    const withExtras = { ...chain, rpcs: [...new Set([...chain.rpcs, ...extraRpcs])] };
-    const { healthy, notes } = await healthyRpcs(withExtras);
-    // Keep only RPCs that serve archive state: a block and an eth_call well behind head.
-    const head = BigInt(await jsonRpc<string>(healthy[0] as string, 'eth_blockNumber', []));
-    const archive: string[] = [];
-    for (const url of healthy) {
-      try {
-        const probe = await blockAtOrBefore((b) => getBlock(url, b), head, targetUnix);
-        await jsonRpc<string>(url, 'eth_call', [{ to: chain.token, data: SELECTORS.totalSupply }, '0x' + probe.toString(16)], 1);
-        archive.push(url);
-      } catch (err) {
-        notes.push(`${chain.name}: RPC ${hostOf(url)} cannot serve archive state: ${(err as Error).message.slice(0, 160)}`);
-      }
-      if (archive.length === 2) break;
+    const key = `${chain.id}|${extraRpcs.join(',')}`;
+    let found = archiveRpcCache.get(key);
+    if (!found) {
+      found = probeArchiveRpcs({ ...chain, rpcs: [...new Set([...chain.rpcs, ...extraRpcs])] }, targetUnix);
+      archiveRpcCache.set(key, found);
     }
+    const { archive, notes, head } = await found;
     const primary = archive[0];
-    if (!primary) throw new Error(`${chain.name}: no RPC serves archive state for ${new Date(targetUnix * 1000).toISOString()} (${notes.join('; ')})`);
+    if (!primary) throw new Error(`${chain.name}: no RPC serves archive state (${notes.join('; ')})`);
     const n = await blockAtOrBefore((b) => getBlock(primary, b), head, targetUnix);
-    return EvmSession.pin(chain, archive, notes, n);
+    return EvmSession.pin(chain, [...archive], [...notes], n);
   }
 
   private static async pin(chain: EvmChainConfig, healthy: string[], notes: string[], n: bigint): Promise<EvmSession> {

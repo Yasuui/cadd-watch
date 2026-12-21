@@ -104,3 +104,18 @@ test('reconstructed schema refuses to pass as a daily snapshot', () => {
   assert.throws(() => reconstructedSchema.parse({ ...r, kind: 'daily' }));
   assert.throws(() => reconstructedSchema.parse({ ...r, reconstruction: { ...r.reconstruction, notCaptured: [] } }));
 });
+
+test('blockAtOrBefore: uneven block times still give the exact last block, in few reads', async () => {
+  // slow blocks early, fast blocks later, and identical timestamps in a run
+  const ts = (n: bigint) => (n < 5000n ? Number(n) * 12 : 60_000 + Number(n - 5000n) * 2 - (n >= 9000n && n < 9010n ? Number(n - 9000n) * 2 : 0));
+  let reads = 0;
+  const read = async (n: bigint) => { reads++; return { timestamp: ts(n) }; };
+  for (const target of [11, 12, 59_999, 60_000, 60_001, 67_995, 68_000, 69_000]) {
+    reads = 0;
+    const got = await blockAtOrBefore(read, 20_000n, target);
+    let want = 0n;
+    for (let n = 0n; n <= 20_000n; n++) if (ts(n) <= target) want = n;
+    assert.equal(got, want, `target ${target}`);
+    assert.ok(reads <= 40, `target ${target} took ${reads} reads`);
+  }
+});
