@@ -13,6 +13,7 @@ export default function Home() {
   const prev = previous(s.date);
   const series = buildSeries();
   const gaps = missingDays(series);
+  const reconCount = series.filter((p) => p.reconstructed).length;
   const total = num(s.supply.total.value);
   const prevTotal = prev ? num(prev.supply.total.value) : null;
   const chains = [...s.supply.chains].sort((a, b) => num(b.value) - num(a.value));
@@ -133,12 +134,13 @@ export default function Home() {
           <p>
             Daily totals from {day(series[0]!.date)}. Hatched bands are days with no validated snapshot
             {gaps.length ? ` (${gaps.length} so far)` : ''}. The collector stops when two RPCs disagree; when only one responds it records that reading and flags it as single-source.
+            {reconCount ? ` ${reconCount} days the collector missed were reconstructed later from archive state at their scheduled time, cross-checked on two RPCs; they are striped on the chart and marked in the table.` : ''}
           </p>
         }
       >
         <div className="card p-4 md:p-6">
           <SupplyChart
-            points={series.map((p) => ({ date: p.date, total: p.total, chains: p.chains }))}
+            points={series.map((p) => ({ date: p.date, total: p.total, chains: p.chains, reconstructed: p.reconstructed }))}
             chains={CHAIN_ORDER.map((id) => ({ id, name: CHAINS[id].name, color: CHAINS[id].color }))}
           />
         </div>
@@ -167,7 +169,16 @@ export default function Home() {
               <Table caption="Daily CADD supply by chain" head={['Date (UTC)', ...CHAIN_ORDER.map((c) => `${CHAINS[c].name} supply`), 'Total supply']}>
                 {[...series].reverse().map((p) => (
                   <tr key={p.date}>
-                    <th scope="row" className="px-5 py-2.5 font-normal"><Link className="link" href={`/snapshot/${p.date}`}>{p.date}</Link></th>
+                    <th scope="row" className="px-5 py-2.5 font-normal">
+                      {p.reconstructed ? (
+                        <span className="flex items-center gap-2">
+                          <a className="link" href={blobUrl(`data/backfill/${p.date}.json`)}>{p.date}</a>
+                          <span className="rounded border border-line-2 px-1.5 font-mono text-[10px] uppercase tracking-wide text-ink-3">reconstructed</span>
+                        </span>
+                      ) : (
+                        <Link className="link" href={`/snapshot/${p.date}`}>{p.date}</Link>
+                      )}
+                    </th>
                     {CHAIN_ORDER.map((c) => <td key={c} className="tnum px-5 py-2.5 text-right">{int(p.chains[c])}</td>)}
                     <td className="tnum px-5 py-2.5 text-right font-medium">{int(p.total)}</td>
                   </tr>
@@ -181,7 +192,7 @@ export default function Home() {
       <Section
         id="peg"
         eyebrow="Peg"
-        title={`Median ${signed(pegMedian)} bps from C$1 over the last ${Math.min(30, series.length)} snapshots`}
+        title={`Median ${signed(pegMedian)} bps from C$1 over the last ${Math.min(30, series.length)} days`}
         lede={
           <p>
             CADD trades against USD stablecoins, so its USD price (about {two(num(s.peg.primary.usdcPerCadd))}) looks like a depeg until it is

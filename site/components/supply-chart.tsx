@@ -3,7 +3,7 @@
 import { useCallback, useId, useMemo, useRef, useState } from 'react';
 
 type ChainKey = 'tempo' | 'base' | 'ethereum' | 'solana' | 'arc';
-type Point = { date: string; total: number; chains: Record<ChainKey, number> };
+type Point = { date: string; total: number; chains: Record<ChainKey, number>; reconstructed?: boolean };
 type ChainMeta = { id: ChainKey; name: string; color: string };
 
 const W = 1000;
@@ -63,13 +63,21 @@ export function SupplyChart({ points, chains }: { points: Point[]; chains: Chain
       return { x1: x(a.date), x2: x(b.date), y1: y(a.total), y2: y(b.total), days: Math.round((t(b.date) - t(a.date)) / DAY) - 1 };
     });
 
+    // Reconstructed days: a half-day band either side of the point, drawn over the layers.
+    const dayW = (W - PAD.l - PAD.r) / Math.max(1, span / DAY);
+    const recon = points.filter((p) => p.reconstructed).map((p) => ({
+      x: Math.max(PAD.l, x(p.date) - dayW / 2),
+      w: Math.min(dayW, W - PAD.r - Math.max(PAD.l, x(p.date) - dayW / 2)),
+      y: y(p.total),
+    }));
+
     const yTicks = [0, 0.25, 0.5, 0.75, 1].map((f) => f * yMax);
     const xTicks: string[] = [];
     for (let d = new Date(t0); d.getTime() <= t1; d.setUTCDate(d.getUTCDate() + 1)) {
       const k = d.toISOString().slice(0, 10);
       if (d.getUTCDate() === 1 || d.getUTCDate() === 15) xTicks.push(k);
     }
-    return { x, y, layers, gaps, yTicks, xTicks };
+    return { x, y, layers, gaps, recon, yTicks, xTicks };
   }, [points, chains]);
 
   const pick = useCallback(
@@ -126,6 +134,9 @@ export function SupplyChart({ points, chains }: { points: Point[]; chains: Chain
             <pattern id={`${id}-hatch`} width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
               <line x1="0" y1="0" x2="0" y2="6" stroke="#2a2c30" strokeWidth="2" />
             </pattern>
+            <pattern id={`${id}-recon`} width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(-45)">
+              <line x1="0" y1="0" x2="0" y2="5" stroke="#0c0d0e" strokeOpacity="0.55" strokeWidth="1.6" />
+            </pattern>
           </defs>
           {geo.yTicks.map((v) => (
             <g key={v}>
@@ -145,6 +156,12 @@ export function SupplyChart({ points, chains }: { points: Point[]; chains: Chain
           {geo.layers.map((l) =>
             l.paths.map((d, i) => <path key={`${l.id}-${i}`} d={d} fill={l.color} stroke="#0c0d0e" strokeWidth="1.25" strokeLinejoin="round" />),
           )}
+          {geo.recon.map((r, i) => (
+            <g key={`r${i}`}>
+              <rect x={r.x} width={r.w} y={r.y} height={H - PAD.b - r.y} fill={`url(#${id}-recon)`} />
+              <line x1={r.x} x2={r.x + r.w} y1={r.y} y2={r.y} stroke="#e8e3d6" strokeOpacity="0.7" strokeDasharray="2 3" strokeWidth="1.25" />
+            </g>
+          ))}
           {p && (
             <g>
               <line x1={geo.x(p.date)} x2={geo.x(p.date)} y1={PAD.t} y2={H - PAD.b} stroke="#e8e3d6" strokeOpacity="0.55" />
@@ -160,7 +177,7 @@ export function SupplyChart({ points, chains }: { points: Point[]; chains: Chain
           >
             <div className="mb-2 flex items-baseline justify-between">
               <span className="font-medium">{mo.format(new Date(t(p.date)))}</span>
-              <span className="font-mono text-xs text-ink-3">UTC</span>
+              <span className="font-mono text-xs text-ink-3">{p.reconstructed ? 'reconstructed' : 'UTC'}</span>
             </div>
             <ul className="space-y-1">
               {[...chains].reverse().map((c) => (
@@ -188,6 +205,10 @@ export function SupplyChart({ points, chains }: { points: Point[]; chains: Chain
         <li className="flex items-center gap-2">
           <svg width="22" height="10" aria-hidden="true"><line x1="0" y1="5" x2="22" y2="5" stroke="#74777c" strokeDasharray="3 4" strokeWidth="1.5" /></svg>
           No validated snapshot
+        </li>
+        <li className="flex items-center gap-2">
+          <svg width="14" height="12" aria-hidden="true"><rect width="14" height="12" rx="2" fill="#74777c" /><path d="M-2 14 L14 -2 M4 14 L16 2" stroke="#0c0d0e" strokeOpacity="0.6" strokeWidth="1.6" /></svg>
+          Reconstructed later from archive state
         </li>
       </ul>
     </div>

@@ -75,6 +75,45 @@ export interface CrossRead {
   crossChecked: boolean;
 }
 
+async function healthyRpcs(chain: EvmChainConfig): Promise<{ healthy: string[]; notes: string[] }> {
+  const notes: string[] = [];
+  const healthy: string[] = [];
+  for (const url of chain.rpcs) {
+    try {
+      const id = await chainIdOf(url);
+      if (id !== chain.chainId) throw new Error(`chain id ${id}, expected ${chain.chainId}`);
+      healthy.push(url);
+    } catch (err) {
+      notes.push(`${chain.name}: RPC ${hostOf(url)} unusable: ${(err as Error).message}`);
+    }
+  }
+  if (!healthy[0]) throw new Error(`${chain.name}: no healthy RPC (${notes.join('; ')})`);
+  return { healthy, notes };
+}
+
+/**
+ * Binary search for the highest block number <= head whose timestamp is <= targetUnix.
+ * Throws if the target is before genesis or after head. About log2(head) block reads.
+ */
+export async function blockAtOrBefore(
+  read: (n: bigint) => Promise<{ timestamp: number }>,
+  head: bigint,
+  targetUnix: number,
+): Promise<bigint> {
+  if ((await read(head)).timestamp <= targetUnix) {
+    throw new Error(`target ${new Date(targetUnix * 1000).toISOString()} is not before the chain head`);
+  }
+  let lo = 0n;
+  let hi = head; // invariant: ts(lo) <= target < ts(hi), once lo is checked
+  if ((await read(lo)).timestamp > targetUnix) throw new Error('target is before genesis');
+  while (hi - lo > 1n) {
+    const mid = (lo + hi) / 2n;
+    if ((await read(mid)).timestamp <= targetUnix) lo = mid;
+    else hi = mid;
+  }
+  return lo;
+}
+
 /**
  * An EVM chain session: verifies chain IDs, pins one block that both RPCs agree on (same hash),
  * then answers every eth_call at that block from both RPCs and requires identical results.
@@ -93,21 +132,27 @@ export class EvmSession {
   }
 
   static async open(chain: EvmChainConfig): Promise<EvmSession> {
-    const notes: string[] = [];
-    const healthy: string[] = [];
-    for (const url of chain.rpcs) {
-      try {
-        const id = await chainIdOf(url);
-        if (id !== chain.chainId) throw new Error(`chain id ${id}, expected ${chain.chainId}`);
-        healthy.push(url);
-      } catch (err) {
-        notes.push(`${chain.name}: RPC ${hostOf(url)} unusable: ${(err as Error).message}`);
-      }
-    }
-    const primary = healthy[0];
-    if (!primary) throw new Error(`${chain.name}: no healthy RPC (${notes.join('; ')})`);
+    const { healthy, notes } = await healthyRpcs(chain);
+    const primary = healthy[0] as string;
     const head = BigInt(await jsonRpc<string>(primary, 'eth_blockNumber', []));
-    const n = head - BigInt(chain.confirmations);
+    return EvmSession.pin(chain, healthy, notes, head - BigInt(chain.confirmations));
+  }
+
+  /**
+   * Opens a session pinned to the last block at or before `targetUnix` (seconds). Used to
+   * reconstruct a past day: every eth_call then needs archive state, and the same block hash
+   * and identical results are still required from every healthy RPC.
+   */
+  static async openAt(chain: EvmChainConfig, targetUnix: number): Promise<EvmSession> {
+    const { healthy, notes } = await healthyRpcs(chain);
+    const primary = healthy[0] as string;
+    const head = BigInt(await jsonRpc<string>(primary, 'eth_blockNumber', []));
+    const n = await blockAtOrBefore((b) => getBlock(primary, b), head, targetUnix);
+    return EvmSession.pin(chain, healthy, notes, n);
+  }
+
+  private static async pin(chain: EvmChainConfig, healthy: string[], notes: string[], n: bigint): Promise<EvmSession> {
+    const primary = healthy[0] as string;
     const block = await getBlock(primary, n);
     for (const url of healthy.slice(1)) {
       let other: PinnedBlock;

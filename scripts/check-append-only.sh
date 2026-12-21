@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # Enforces that data/ is append-only.
-#   check-append-only.sh working       -> uncommitted changes may only be NEW snapshot or issuer-archive files
+#   check-append-only.sh working       -> uncommitted changes may only be NEW snapshot, reconstructed-day or issuer-archive files
 #   check-append-only.sh diff <base>   -> commits since <base> may only ADD files under data/
 set -euo pipefail
 mode="${1:-}"
-allowed='^data/snapshots/[0-9]{4}-[0-9]{2}-[0-9]{2}\.json$|^data/issuer/daily-reserve-report/[0-9a-f]{64}\.pdf$'
+allowed='^data/snapshots/[0-9]{4}-[0-9]{2}-[0-9]{2}\.json$|^data/backfill/[0-9]{4}-[0-9]{2}-[0-9]{2}\.json$|^data/issuer/daily-reserve-report/[0-9a-f]{64}\.pdf$'
 
 case "$mode" in
   working)

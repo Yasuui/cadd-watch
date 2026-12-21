@@ -1,5 +1,5 @@
 import 'server-only';
-import { readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 
 /* Snapshots are the collector's immutable daily files (../data/snapshots/YYYY-MM-DD.json).
@@ -55,6 +55,16 @@ export type RawSnapshot = {
   notes: string[];
 };
 
+/* A reconstructed day (../data/backfill/YYYY-MM-DD.json) was read later from archive state at the
+   day's scheduled collection time. It has no trackers or issuer report, and is always labelled. */
+export type RawReconstructed = Pick<RawSnapshot, 'date' | 'supply' | 'liquidity' | 'peg' | 'notes'> & {
+  kind: 'reconstructed';
+  targetTime: string;
+  reconstructedAt: string;
+  reconstruction: { reason: string; method: string; bracket: { before: string; after: string }; notCaptured: string[] };
+  validation: { checks: { name: string; passed: boolean; blocking: boolean; detail: string }[] };
+};
+
 export const REPO = 'Yasuui/cadd-watch';
 export const REPO_URL = `https://github.com/${REPO}`;
 export const COLAB_URL = `https://colab.research.google.com/github/${REPO}/blob/main/notebooks/cadd_watch.ipynb`;
@@ -87,8 +97,21 @@ export const CHAINS: Record<ChainId, { name: string; color: string; explorer?: s
 export const CHAIN_ORDER: ChainId[] = ['tempo', 'base', 'ethereum', 'solana', 'arc'];
 
 const SNAPSHOT_DIR = path.join(process.cwd(), '..', 'data', 'snapshots');
+const BACKFILL_DIR = path.join(process.cwd(), '..', 'data', 'backfill');
 
 let cache: RawSnapshot[] | null = null;
+let reconCache: RawReconstructed[] | null = null;
+
+/** Reconstructed days whose blocking checks passed, for dates with no recorded snapshot. */
+export function loadReconstructed(): RawReconstructed[] {
+  if (reconCache) return reconCache;
+  const recorded = new Set(loadSnapshots().map((s) => s.date));
+  const files = existsSync(BACKFILL_DIR) ? readdirSync(BACKFILL_DIR).filter((f) => /^\d{4}-\d{2}-\d{2}\.json$/.test(f)).sort() : [];
+  reconCache = files
+    .map((f) => JSON.parse(readFileSync(path.join(BACKFILL_DIR, f), 'utf8')) as RawReconstructed)
+    .filter((r) => r.kind === 'reconstructed' && !recorded.has(r.date) && r.validation.checks.every((c) => !c.blocking || c.passed));
+  return reconCache;
+}
 
 export function loadSnapshots(): RawSnapshot[] {
   if (cache) return cache;
@@ -117,6 +140,8 @@ export type SeriesPoint = {
   pegEth: number;
   defillama: number | null;
   dia: number | null;
+  /** Read later from archive state, not on the day. */
+  reconstructed: boolean;
 };
 
 function defillamaTotal(s: RawSnapshot): number | null {
@@ -135,8 +160,8 @@ function diaTotal(s: RawSnapshot): number | null {
   return Number.isFinite(n) ? n : null;
 }
 
-export function buildSeries(snaps = loadSnapshots()): SeriesPoint[] {
-  return snaps.map((s) => {
+export function buildSeries(snaps = loadSnapshots(), recon = loadReconstructed()): SeriesPoint[] {
+  const point = (s: Pick<RawSnapshot, 'date' | 'supply' | 'peg'>, reconstructed: boolean, defillama: number | null, dia: number | null): SeriesPoint => {
     const chains = Object.fromEntries(CHAIN_ORDER.map((c) => [c, 0])) as Record<ChainId, number>;
     for (const e of s.supply.chains) chains[e.chain] = num(e.value);
     return {
@@ -145,10 +170,15 @@ export function buildSeries(snaps = loadSnapshots()): SeriesPoint[] {
       chains,
       pegBase: num(s.peg.primary.impliedCadPerCadd),
       pegEth: num(s.peg.secondary.impliedCadPerCadd),
-      defillama: defillamaTotal(s),
-      dia: diaTotal(s),
+      defillama,
+      dia,
+      reconstructed,
     };
-  });
+  };
+  return [
+    ...snaps.map((s) => point(s, false, defillamaTotal(s), diaTotal(s))),
+    ...recon.map((r) => point(r, true, null, null)),
+  ].sort((a, b) => (a.date < b.date ? -1 : 1));
 }
 
 export function latest() {

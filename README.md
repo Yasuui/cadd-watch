@@ -48,6 +48,21 @@ If collection stops at `FAIL supply-jump`, compare the reported values with the 
 
 Publishing is optional. When the repository variable `CADD_PUBLISH_ENDPOINT` is set, the workflow sends a curated JSON archive to that HTTPS endpoint after a successful collection, authorized by a short-lived GitHub OIDC token (audience `cadd-watch-public-snapshots`). When it is unset, the publish job is skipped and the workflow passes on collection alone. A rejected update does not change the public feed. If collection already succeeded but publication failed, dispatch a blank-reason run on `main` to retry publication for today's existing snapshot. `node scripts/publish-snapshots.mjs --export feed.json` writes the same archive locally.
 
+## Reconstructed days
+
+Between 2026-11-18 and 2026-12-13 the supply-jump guard blocked every daily run while CADD moved quickly between chains, so those days were never recorded. `src/backfill.ts` rebuilds missing days without pretending they were recorded on the day:
+
+- Each day is read at the last block at or before its scheduled time (22:45 UTC) from archive state, with the same block-hash and two-RPC agreement rule as the daily job. A supply value that only one RPC can serve blocks the day.
+- Solana cannot be read at a past slot, so its supply is replayed from every successful transaction on the mint between the recorded snapshots on either side of the gap. The replay must reproduce the later recorded supply exactly, or nothing is written.
+- Output goes to `data/backfill/YYYY-MM-DD.json` with `"kind": "reconstructed"`, the target time, the method and what could not be captured (Solana pool balances, tracker figures, the issuer's report for that day). Files in `data/snapshots/` are never touched.
+
+```bash
+pnpm backfill:dry   # prints every missing day, writes nothing
+pnpm backfill       # writes data/backfill/ for days that pass every blocking check
+```
+
+`.github/workflows/backfill.yml` runs it on GitHub Actions and commits results to a `backfill/**` branch for review, never to `main`. The site stripes reconstructed days on the supply chart, marks them in the table and adds a `source` column to `history.csv` and `history.json`.
+
 ## Public site
 
 `site/` is the public dashboard (Next.js, static). It reads `data/snapshots/` at build time, so every daily snapshot commit to `main` redeploys it on Vercel with no publish step. It serves `/data/latest.json`, `/data/history.json`, `/data/history.csv`, `/data/snapshots/YYYY-MM-DD.json` and a citable page per day at `/snapshot/YYYY-MM-DD`.

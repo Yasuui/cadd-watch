@@ -11,6 +11,8 @@
   "scripts": {
     "collect": "node src/collect.ts",
     "collect:dry": "node src/collect.ts --dry-run",
+    "backfill": "node src/backfill.ts --gaps",
+    "backfill:dry": "node src/backfill.ts --gaps --dry-run",
     "typecheck": "tsc --noEmit",
     "test": "node --test \"test/**/*.test.ts\""
   },
