@@ -9,7 +9,7 @@ import { addDays } from './fx/boc.ts';
 import { clUsdcPerCadd } from './metrics/peg.ts';
 import type { Snapshot } from './schema.ts';
 import { listSnapshotDates, readSnapshot } from './store.ts';
-import { formatUnits, mulDecimals } from './units.ts';
+import { divDecimals, formatUnits, mulDecimals } from './units.ts';
 import { blockingFailures } from './validate.ts';
 
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -34,8 +34,15 @@ export function auditSnapshot(s: Snapshot, fileDate: string, priorDate: string |
   }
   expect('total supply', s.supply.total.value, formatUnits(total, 18));
 
+  for (const p of s.liquidity.pools) {
+    expect(`${p.label} CADD held`, p.caddHeld.value, formatUnits(BigInt(p.caddHeld.raw), p.caddHeld.decimals));
+    expect(`${p.label} ${p.quoteHeld.symbol} held`, p.quoteHeld.value, formatUnits(BigInt(p.quoteHeld.raw), p.quoteHeld.decimals));
+  }
+
   // CADD is token0 in the Base pool, which verifyEvmPool() checks onchain at collection time.
   expect('Base USDC price', s.peg.primary.usdcPerCadd, clUsdcPerCadd(BigInt(s.peg.primary.sqrtPriceX96), 0, 18, 6));
+  const { quoteInCadd, quoteOutUsdc } = s.peg.secondary;
+  expect('Ethereum USDC price', s.peg.secondary.usdcPerCadd, Number(quoteInCadd) ? divDecimals(quoteOutUsdc, quoteInCadd) : null);
   for (const [name, p] of [['Base', s.peg.primary], ['Ethereum', s.peg.secondary]] as const) {
     expect(`${name} implied CAD`, p.impliedCadPerCadd, mulDecimals(p.usdcPerCadd, s.peg.fx.usdcad));
   }

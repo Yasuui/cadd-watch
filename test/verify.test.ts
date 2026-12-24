@@ -17,6 +17,10 @@ test('audit catches every kind of tampering it claims to', () => {
     [/ethereum supply/, (s) => { s.supply.chains.find((c) => c.chain === 'ethereum')!.value = '1'; }],
     [/Base implied CAD/, (s) => { s.peg.primary.impliedCadPerCadd = '1'; }],
     [/Base USDC price/, (s) => { s.peg.primary.sqrtPriceX96 = '1'; }],
+    [/CADD held/, (s) => { s.liquidity.pools[0]!.caddHeld.value = '1'; }],
+    [/USDC held/, (s) => { s.liquidity.pools.find((p) => p.quoteHeld.symbol === 'USDC')!.quoteHeld.value = '1'; }],
+    [/Ethereum USDC price/, (s) => { s.peg.secondary.quoteOutUsdc = '1'; }],
+    [/Ethereum USDC price/, (s) => { s.peg.secondary.quoteInCadd = '0'; }],
     [/collectedAt day/, (s) => { s.collectedAt = '2020-01-01T00:00:00.000Z'; }],
     [/blocking check/, (s) => { s.validation.checks.push({ name: 'x', passed: false, blocking: true, detail: '' }); }],
   ];
