@@ -1,12 +1,15 @@
+import type { Metadata } from 'next';
 import Link from 'next/link';
 import { PegChart } from '@/components/peg-chart';
 import { SupplyChart } from '@/components/supply-chart';
 import { Freshness } from '@/components/freshness';
 import { CopyButton } from '@/components/copy-button';
 import { ChainDot, Delta, Receipt, Section, Stat, Table } from '@/components/ui';
-import { CHAINS, CHAIN_ORDER, COLAB_URL, REPO_URL, blobUrl, buildSeries, latest, loadSnapshots, missingDays, num, previous } from '@/lib/data';
+import { CHAINS, CHAIN_ORDER, COLAB_URL, REPO_URL, blobUrl, buildSeries, chainsDefillamaMissed, getSnapshot, latest, loadSnapshots, missingDays, num, previous } from '@/lib/data';
 import { bps, compact, day, dayShort, four, int, pct, shortAddr, signed, two } from '@/lib/format';
 import { SITE_DESCRIPTION, SITE_NAME, siteUrl } from '@/lib/site';
+
+export const metadata: Metadata = { alternates: { canonical: '/' } };
 
 export default function Home() {
   const s = latest();
@@ -31,6 +34,8 @@ export default function Home() {
       const gap = (p.total - p.defillama!) / p.total;
       return !w || gap > w.gap ? { date: p.date, gap, onchain: p.total, tracked: p.defillama! } : w;
     }, null);
+
+  const missed = worst ? chainsDefillamaMissed(getSnapshot(worst.date)!) : [];
 
   const url = siteUrl();
   const citation = `CADD Watch (${day(s.date)}). CADD supply ${int(total)} across ${s.supply.chains.length} chains, read on-chain at pinned blocks. ${url}/snapshot/${s.date}`;
@@ -75,12 +80,12 @@ export default function Home() {
           How much CADD exists, where it lives, and whether it holds C$1.
         </h1>
         <p className="rise mt-5 max-w-[62ch] text-lg text-ink-2">
-          A daily, block-pinned record of Canada&apos;s CAD-backed stablecoin. Every figure is read straight from the chain, checked
-          against a second independent RPC whenever one responds, and linked to the block it came from.
+          A daily record of Canada&apos;s CAD-backed stablecoin. Supply, price and pool balances are read straight from the chain, checked
+          against a second RPC run by a different operator whenever one responds, and linked to the block they came from.
         </p>
         <div className="rise mt-7 flex flex-wrap gap-3">
           <a href="/data/latest.json" className="inline-flex min-h-11 items-center rounded-xl bg-ink px-4 font-medium text-bg transition-transform hover:bg-accent active:scale-[0.98] motion-reduce:active:scale-100">
-            Today&apos;s data (JSON)
+            Latest data (JSON)
           </a>
           <a href="#data" className="inline-flex min-h-11 items-center rounded-xl border border-line-2 px-4 font-medium transition-colors hover:border-ink-3">
             Cite or download history
@@ -120,7 +125,7 @@ export default function Home() {
             value={compact(poolCadd)}
             unit="CADD"
             sub={<span>{pools.length} pools on Base, Ethereum and Solana · {(poolCadd / total * 100).toFixed(1)}% of supply</span>}
-            receipt={<span className="receipt">balanceOf(pool) at the same blocks as supply</span>}
+            receipt={<span className="receipt">Pool balances read in the same run as supply</span>}
           />
         </div>
       </section>
@@ -217,7 +222,7 @@ export default function Home() {
         id="liquidity"
         eyebrow="Liquidity"
         title={`${compact(poolCadd)} CADD sits in ${pools.length} public pools`}
-        lede={<p>How much CADD you could swap on-chain without going through an exchange. Balances are each pool&apos;s token holdings at the snapshot block, including uncollected fees.</p>}
+        lede={<p>What each tracked pool holds, including uncollected fees. It is not how much could trade near C$1: a large swap moves the price.</p>}
       >
         <Table caption="CADD liquidity pools" head={['Pool', 'CADD held', 'Paired asset held', 'Read at']}>
           {pools.map((p) => {
@@ -240,12 +245,13 @@ export default function Home() {
       <Section
         id="trackers"
         eyebrow="Tracker accuracy"
-        title={worst && worst.gap > 0.05 ? `Public trackers missed up to ${int(worst.gap * 100)}% of CADD` : 'Public trackers vs the chain'}
+        title={worst && worst.gap > 0.05 ? `DefiLlama missed up to ${int(worst.gap * 100)}% of CADD` : 'Public trackers vs the chain'}
         lede={
           worst && worst.gap > 0.05 ? (
             <p>
-              On {day(worst.date)} the chain held {compact(worst.onchain)} CADD while DefiLlama reported {compact(worst.tracked)}: supply had moved to a
-              chain the tracker did not index yet. Anyone charting tracker data saw a crash that did not happen. We record both, side by side, every day.
+              On {day(worst.date)} the chain held {compact(worst.onchain)} CADD while DefiLlama reported {compact(worst.tracked)}
+              {missed.length > 0 && `. Its per-chain list did not include ${new Intl.ListFormat('en-CA', { type: 'disjunction' }).format(missed)} that day`}. Each
+              snapshot stores the trackers&apos; figures as reported, next to the on-chain ones.
             </p>
           ) : (
             <p>We record what DefiLlama and DIA report next to the on-chain figure every day, so a tracker error is visible on the day it happens.</p>
@@ -300,7 +306,7 @@ export default function Home() {
             <div className="card flex flex-wrap items-center gap-4 p-5 md:p-6">
               <div className="flex-1">
                 <h3 className="font-medium">Rerun the analysis</h3>
-                <p className="mt-1 text-sm text-ink-2">The Colab notebook rebuilds every chart from these files on a free CPU runtime.</p>
+                <p className="mt-1 text-sm text-ink-2">The Colab notebook compares these files with public trackers and other CAD stablecoins on a free CPU runtime.</p>
               </div>
               <a href={COLAB_URL} className="inline-flex min-h-10 items-center rounded-lg border border-line-2 px-3 text-sm font-medium hover:border-ink-3">Open in Colab</a>
               <a href={REPO_URL} className="inline-flex min-h-10 items-center rounded-lg border border-line px-3 text-sm text-ink-2 hover:text-ink">Collector source</a>
@@ -348,9 +354,9 @@ export default function Home() {
 
 const faqs: [string, string][] = [
   ['What is CADD?', 'CADD is a payment stablecoin backed 1:1 by Canadian dollars, issued by Tetra Trust Company through its agent CAD Digital Inc. It runs on Tempo, Base, Ethereum, Solana and Arc. Contract addresses here come only from the issuer’s supported-blockchains page and are checked on-chain.'],
-  ['How is supply measured?', 'Every day at about 22:45 UTC the collector calls totalSupply() on each EVM chain and reads the mint supply on Solana at a pinned block. Each value is read from two independent RPCs; if they disagree the day is not recorded. If one RPC is down, the other’s reading is kept and marked single-source, and the table shows it as “1 RPC”. The total is the exact sum of the five chains.'],
+  ['How is supply measured?', 'Once per UTC day the collector calls totalSupply() on each EVM chain at one pinned block and reads the mint supply on Solana at a finalized slot. Each value is requested from two RPCs run by different operators; if they disagree the day is not recorded. If one RPC is down, the other’s reading is kept and marked single-source, and the table shows it as “1 RPC”. The total is the exact sum of the five chains.'],
   ['Why does the peg use the Bank of Canada rate?', 'On-chain pools price CADD in USD stablecoins. Multiplying by the Bank of Canada’s published USD/CAD daily average gives the value in Canadian dollars, which is what the peg promises. We assume 1 USDC equals 1 USD.'],
-  ['Why are some days missing?', 'The collector refuses to save a day when two responding RPCs disagree or when supply jumps past a safety limit without a recorded, verified reason. A missing day is shown as a gap, never filled in.'],
+  ['Why are some days missing?', 'The collector refuses to save a day when two responding RPCs disagree or when supply jumps past a safety limit without a recorded, verified reason. Every gap from November 18 to December 13, 2026 came from the second rule: supply moved past the limit before anyone had reviewed the change. A missing day is shown as a gap, never filled in.'],
   ['Is this affiliated with the issuer or Wealthsimple?', 'No. CADD Watch is an independent public record built from open blockchain data and public disclosures. It is not investment advice.'],
-  ['How often does the site update?', 'Each daily snapshot is committed to the public GitHub repository, and every commit rebuilds this site. The status at the top shows how long ago the latest collection ran.'],
+  ['How often does the site update?', 'The job is scheduled for 22:45 UTC, but GitHub usually starts it a few hours late, so most snapshots are read after midnight UTC and dated by that day. The exchange rate is the latest one the Bank of Canada had published by then. Each daily snapshot is committed to the public GitHub repository, and every commit rebuilds this site. The status at the top shows how long ago the latest collection ran.'],
 ];

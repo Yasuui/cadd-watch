@@ -1,14 +1,16 @@
 import 'server-only';
-import { CHAIN_ORDER, buildSeries } from './data';
+import { CHAIN_ORDER, buildSeries, loadSnapshots } from './data';
 
+/** One row per day. Onchain and peg values are the snapshot's exact decimal strings; tracker totals are rounded floats. */
 export function historyRows() {
-  return buildSeries().map((p) => ({
-    date: p.date,
-    total: p.total,
-    ...Object.fromEntries(CHAIN_ORDER.map((c) => [c, p.chains[c]])),
-    peg_base_cad: p.pegBase,
-    peg_ethereum_cad: p.pegEth,
-    defillama_total: p.defillama,
-    dia_total: p.dia,
+  const series = new Map(buildSeries().map((p) => [p.date, p]));
+  return loadSnapshots().map((s) => ({
+    date: s.date,
+    total: s.supply.total.value,
+    ...Object.fromEntries(CHAIN_ORDER.map((id) => [id, s.supply.chains.find((c) => c.chain === id)?.value ?? null])),
+    peg_base_cad: s.peg.primary.impliedCadPerCadd,
+    peg_ethereum_cad: s.peg.secondary.impliedCadPerCadd,
+    defillama_total: series.get(s.date)?.defillama ?? null,
+    dia_total: series.get(s.date)?.dia ?? null,
   }));
 }

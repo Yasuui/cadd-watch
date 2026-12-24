@@ -1,5 +1,5 @@
 import { ImageResponse } from 'next/og';
-import { buildSeries, latest, num } from '@/lib/data';
+import { buildSeries, latest, missingDays, num } from '@/lib/data';
 
 export const alt = 'CADD Watch: CADD supply and peg, verified on-chain';
 export const size = { width: 1200, height: 630 };
@@ -11,7 +11,8 @@ export default function OG() {
   const s = latest();
   const total = num(s.supply.total.value);
   const peg = num(s.peg.primary.impliedCadPerCadd);
-  const series = buildSeries().slice(-40);
+  const all = buildSeries();
+  const series = [...all, ...missingDays(all).map((date) => ({ date, total: 0 }))].sort((a, b) => (a.date < b.date ? -1 : 1)).slice(-45);
   const max = Math.max(...series.map((p) => p.total));
   const nf = new Intl.NumberFormat('en-CA', { maximumFractionDigits: 0 });
   const chains = [...s.supply.chains].sort((a, b) => num(b.value) - num(a.value));
@@ -36,7 +37,7 @@ export default function OG() {
             <div key={p.date} style={{ display: 'flex', flex: 1, height: `${(p.total / max) * 100}%`, background: '#338ced', opacity: 0.35 + 0.65 * (p.total / max), borderRadius: 4 }} />
           ))}
         </div>
-        <div style={{ display: 'flex', marginTop: 20, fontSize: 24, color: '#74777c' }}>Read on-chain at pinned blocks, every day. Open data.</div>
+        <div style={{ display: 'flex', marginTop: 20, fontSize: 24, color: '#74777c' }}>Read on-chain at pinned blocks. Missing days are left blank. Open data.</div>
       </div>
     ),
     size,

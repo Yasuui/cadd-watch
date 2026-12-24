@@ -80,7 +80,11 @@ export const CHAINS: Record<ChainId, { name: string; color: string; explorer?: s
     token: (a) => `https://solscan.io/token/${a}`,
     block: (a) => (a.kind === 'solana-slot' ? `https://solscan.io/block/${a.slot}` : ''),
   },
-  arc: { name: 'Arc', color: 'var(--chain-arc)' },
+  arc: {
+    name: 'Arc', color: 'var(--chain-arc)',
+    token: (a) => `https://explorer.arc.io/token/${a}`,
+    block: (a) => (a.kind === 'evm-block' ? `https://explorer.arc.io/block/${a.number}` : ''),
+  },
 };
 
 /** Fixed stacking and legend order. Colour follows the chain, never its rank. */
@@ -119,20 +123,29 @@ export type SeriesPoint = {
   dia: number | null;
 };
 
+/** Trackers report binary floats. Six decimals is finer than any of them resolves and drops the rounding dust. */
+const round6 = (n: number) => Math.round(n * 1e6) / 1e6;
+
+/** Chains that held CADD on this day but were absent from DefiLlama's own per-chain list. */
+export function chainsDefillamaMissed(s: RawSnapshot): string[] {
+  const v = s.trackers.defillama.values ?? {};
+  return s.supply.chains.filter((c) => num(c.value) > 0 && !(`currentChainBalances.${c.chainName}.peggedCAD` in v)).map((c) => c.chainName);
+}
+
 function defillamaTotal(s: RawSnapshot): number | null {
   const v = s.trackers.defillama.values;
   if (s.trackers.defillama.status !== 'ok' || !v) return null;
   const parts = Object.entries(v).filter(([k]) => k.startsWith('currentChainBalances.')).map(([, x]) => num(x));
   // A missing chain balance makes the tracker's total unknown, not smaller: never sum it as zero.
   if (!parts.length || parts.some((x) => !Number.isFinite(x))) return null;
-  return parts.reduce((a, b) => a + b, 0);
+  return round6(parts.reduce((a, b) => a + b, 0));
 }
 
 function diaTotal(s: RawSnapshot): number | null {
   const v = s.trackers.dia.values;
   if (s.trackers.dia.status !== 'ok' || !v) return null;
   const n = num(v.CirculatingSupply ?? v.Supply);
-  return Number.isFinite(n) ? n : null;
+  return Number.isFinite(n) ? round6(n) : null;
 }
 
 export function buildSeries(snaps = loadSnapshots()): SeriesPoint[] {

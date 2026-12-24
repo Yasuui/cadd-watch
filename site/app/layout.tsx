@@ -11,9 +11,8 @@ export const metadata: Metadata = {
   title: { default: `${SITE_NAME} · CADD supply, peg and liquidity, verified on-chain`, template: `%s · ${SITE_NAME}` },
   description: SITE_DESCRIPTION,
   applicationName: SITE_NAME,
-  alternates: { canonical: '/' },
   openGraph: { type: 'website', siteName: SITE_NAME, locale: 'en_CA' },
-  twitter: { card: 'summary_large_image', creator: '@Yasu_eth' },
+  twitter: { card: 'summary_large_image', creator: '@yonisdoteth' },
   authors: [{ name: 'Yonis Diriye', url: 'https://diriye.ca' }],
 };
 
