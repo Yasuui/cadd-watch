@@ -9,8 +9,9 @@
   },
   "packageManager": "pnpm@11.1.2",
   "scripts": {
-    "collect": "node src/collect.ts",
-    "collect:dry": "node src/collect.ts --dry-run",
+    "collect": "node --env-file-if-exists=.env src/collect.ts",
+    "collect:dry": "node --env-file-if-exists=.env src/collect.ts --dry-run",
+    "verify:data": "node src/verify.ts",
     "typecheck": "tsc --noEmit",
     "test": "node --test \"test/**/*.test.ts\""
   },

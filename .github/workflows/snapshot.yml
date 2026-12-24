@@ -1,7 +1,10 @@
 name: daily-snapshot
 
-# Runs after the Bank of Canada publishes its daily USD/CAD average (about 16:30 ET).
-# The second schedule is a retry window; it is a no-op once today's file exists.
+# Scheduled for after the Bank of Canada publishes its daily USD/CAD average (about 16:30 ET).
+# GitHub starts scheduled runs late, usually by 2 to 5 hours here, so most snapshots are read after
+# midnight UTC. A snapshot is dated by the UTC day it was read, never by the day it was scheduled,
+# and records the FX observation date it used. The first run in a UTC day writes the file; later
+# runs that day are a no-op, which makes the second schedule a retry.
 on:
   schedule:
     - cron: '45 22 * * *'
@@ -14,7 +17,7 @@ on:
         required: false
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: daily-snapshot
@@ -24,6 +27,8 @@ jobs:
   snapshot:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -61,8 +66,11 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add data/
-          git commit -m "snapshot: $(date -u +%F)"
-          git push origin HEAD:main
+          # Named after the file, not the clock: a run can cross midnight UTC before it commits.
+          day="$(git diff --cached --name-only --diff-filter=A -- data/snapshots | sed 's|.*/||; s|\.json$||')"
+          git commit -m "snapshot: ${day:?no new snapshot is staged}"
+          # A pull request may have merged while this job ran. The commit only adds files, so rebase and retry once.
+          git push origin HEAD:main || { git pull --rebase origin main && git push origin HEAD:main; }
 
   # Optional. Runs only when the repository variable CADD_PUBLISH_ENDPOINT is set
   # (Settings → Secrets and variables → Actions → Variables). Unset, the job is skipped
