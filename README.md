@@ -52,7 +52,7 @@ Publishing is optional. When the repository variable `CADD_PUBLISH_ENDPOINT` is 
 
 Between 2026-11-18 and 2026-12-13 the supply-jump guard blocked every daily run while CADD moved quickly between chains, so those days were never recorded. `src/backfill.ts` rebuilds missing days without pretending they were recorded on the day:
 
-- Each day is read at the last block at or before its scheduled time (22:45 UTC) from archive state, with the same block-hash and two-RPC agreement rule as the daily job. A supply value that only one RPC can serve blocks the day.
+- Each day is read at the last block at or before its scheduled time (22:45 UTC) from archive state, with the same block-hash and two-RPC agreement rule as the daily job. Most free public RPCs no longer serve past state, so when only one RPC answers the eth_call, a second RPC confirms the value another way: the earlier recorded supply plus every mint and burn (ERC-20 Transfer logs from or to the zero address) up to that block must equal it, and that log replay must reproduce the later recorded supply exactly. A supply value confirmed neither way blocks the day. A keyed archive endpoint can be added as a `BACKFILL_<CHAIN>_RPC_URLS` repository secret.
 - Solana cannot be read at a past slot, so its supply is replayed from every successful transaction on the mint between the recorded snapshots on either side of the gap. The replay must reproduce the later recorded supply exactly, or nothing is written.
 - Output goes to `data/backfill/YYYY-MM-DD.json` with `"kind": "reconstructed"`, the target time, the method and what could not be captured (Solana pool balances, tracker figures, the issuer's report for that day). Files in `data/snapshots/` are never touched.
 

@@ -14,6 +14,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { reconstructedSchema, type Reconstructed } from './backfill/schema.ts';
+import { evmMintBurnHistory, supplyAtBlock, type EvmSupplyHistory } from './backfill/evmHistory.ts';
 import { replaySupply, slotAtOrBefore, supplyAtSlot, type SupplyHistory } from './backfill/solanaHistory.ts';
 import { reconstructedChecks } from './backfill/validate.ts';
 import { chains, type EvmChainConfig, type EvmChainId, ISSUER_CHAINS_SOURCE, POOLS, type SolanaChainConfig } from './config.ts';
@@ -124,6 +125,66 @@ async function solanaEntry(sol: SolanaChainConfig, h: SupplyHistory, targetUnix:
   };
 }
 
+/** Per gap: the mint/burn history of each EVM chain, fetched once and only for a chain that needs it. */
+export type EvmHistoryCache = Map<EvmChainId, Promise<{ history: EvmSupplyHistory | null; notes: string[] }>>;
+
+function evmPoint(s: Snapshot, chain: EvmChainId): { block: bigint; raw: bigint; crossChecked: boolean } {
+  const e = s.supply.chains.find((c) => c.chain === chain);
+  if (!e || e.anchor.kind !== 'evm-block') throw new Error(`${s.date}: no ${chain} block anchor`);
+  return { block: BigInt(e.anchor.number), raw: BigInt(e.raw), crossChecked: e.crossChecked };
+}
+
+/**
+ * When only one RPC served the archive eth_call for a chain, confirm the value another way: the
+ * earlier recorded supply (two-RPC confirmed) plus the net mints and burns up to this block, from
+ * logs read on a different RPC, must equal it. See src/backfill/evmHistory.ts.
+ */
+async function confirmByMintBurnLogs(
+  c: EvmChainConfig,
+  e: SupplyEntry,
+  before: Snapshot,
+  after: Snapshot,
+  cache: EvmHistoryCache,
+  notes: string[],
+): Promise<SupplyEntry> {
+  if (e.anchor.kind !== 'evm-block') return e;
+  const a = evmPoint(before, c.id), b = evmPoint(after, c.id);
+  if (!a.crossChecked) {
+    notes.push(`${c.name}: mint/burn log check not possible: the ${before.date} snapshot value was not confirmed by two RPCs`);
+    return e;
+  }
+  const answered = e.sources.filter((s) => s.ok).map((s) => s.rpcHost);
+  let found = cache.get(c.id);
+  if (!found) {
+    found = evmMintBurnHistory(c, a, b, [...new Set([...c.rpcs, ...extraRpcs(c.id)])], answered);
+    cache.set(c.id, found);
+  }
+  const { history, notes: historyNotes } = await found;
+  for (const n of historyNotes) if (!notes.includes(n)) notes.push(n);
+  if (!history || answered.includes(history.logsRpcHost)) return e;
+  const block = BigInt(e.anchor.number);
+  const replayed = supplyAtBlock(history, block);
+  if (replayed !== BigInt(e.raw)) {
+    throw new Error(`${c.name}: archive totalSupply ${e.raw} at block ${block} disagrees with mint/burn replay ${replayed} from ${history.logsRpcHost}`);
+  }
+  return {
+    ...e,
+    crossChecked: true,
+    sources: [...e.sources, { rpcHost: history.logsRpcHost, ok: true }],
+    method:
+      `${e.method} Only one RPC served archive state, so the value is confirmed by a second RPC another way: the ${before.date} supply ` +
+      `(two-RPC confirmed) plus every mint and burn (ERC-20 Transfer from or to the zero address) up to this block, read with eth_getLogs ` +
+      `from ${history.logsRpcHost}, equals it. That replay over blocks [${history.fromBlock}, ${history.toBlock}] reproduces the ${after.date} supply exactly.`,
+    extra: {
+      ...(e.extra ?? {}),
+      crossCheckBasis: 'mint-burn-log-replay',
+      provenFromBlock: history.fromBlock.toString(),
+      provenToBlock: history.toBlock.toString(),
+      supplyChangingLogs: history.events.length,
+    },
+  };
+}
+
 async function reconstructDay(
   date: string,
   gap: { before: string; after: string },
@@ -131,6 +192,7 @@ async function reconstructDay(
   after: Snapshot,
   history: SupplyHistory,
   previousTotal: { date: string; value: string } | null,
+  evmHistories: EvmHistoryCache = new Map(),
 ): Promise<Reconstructed> {
   const targetTime = `${date}T${TARGET_UTC}.000Z`;
   const targetUnix = Math.floor(Date.parse(targetTime) / 1000);
@@ -153,8 +215,14 @@ async function reconstructDay(
 
   const byChain = new Map<string, SupplyEntry>();
   await Promise.all(evm.map(async (c) => {
-    const e = await evmSupply(session(c.id));
-    byChain.set(c.id, { ...e, method: `${e.method} Reconstructed from archive state: the block is the last one at or before ${targetTime}.` });
+    const read = await evmSupply(session(c.id));
+    let e: SupplyEntry = {
+      ...read,
+      method: `${read.method} Reconstructed from archive state: the block is the last one at or before ${targetTime}.`,
+      extra: { ...(read.extra ?? {}), crossCheckBasis: read.crossChecked ? 'second-rpc-eth-call' : 'none' },
+    };
+    if (!e.crossChecked) e = await confirmByMintBurnLogs(c, e, before, after, evmHistories, notes);
+    byChain.set(c.id, e);
   }));
   byChain.set('solana', await solanaEntry(sol, history, targetUnix, before, after));
   const supplyChains = cfg.map((c) => {
@@ -247,12 +315,16 @@ async function main(): Promise<number> {
       continue;
     }
     let previousTotal: { date: string; value: string } | null = { date: before.date, value: before.supply.total.value };
+    const evmHistories: EvmHistoryCache = new Map();
+    const printed = new Set<string>();
     for (const date of gap.days) {
       try {
-        const r = await reconstructDay(date, gap, before, after, history, previousTotal);
+        const r = await reconstructDay(date, gap, before, after, history, previousTotal, evmHistories);
         for (const c of r.validation.checks) if (!c.passed) console.error(`  ${date} ${c.blocking ? 'FAIL' : 'WARN'} ${c.name}: ${c.detail}`);
         if (blockingFailures(r.validation.checks).length) {
           failed++;
+          // Why each RPC was dropped or not used (hosts only), once per gap, so a failed run says what to fix.
+          for (const n of r.notes) if (!printed.has(n)) { printed.add(n); console.error(`  note: ${n}`); }
           console.error(`  ${date}: not written`);
           continue;
         }
