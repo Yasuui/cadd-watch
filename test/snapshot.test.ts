@@ -147,3 +147,13 @@ test('raw/value mismatch blocks (decimals handling)', () => {
   s.supply.chains[0]!.raw = '1635037580000000000'; // wrong by 10^6
   assert.ok(blockingFailures(runChecks(draftOf(s), null, null)).some((c) => c.name === 'supply-raw-matches-value'));
 });
+
+test('a single-source peg reading is reported, and older snapshots without the field still pass', () => {
+  const check = (s: Snapshot) => runChecks(draftOf(s), null, null).find((c) => c.name === 'rpc-cross-check')!;
+  assert.equal(check(fixture()).passed, true);
+  const s = fixture();
+  s.peg.secondary.crossChecked = false;
+  assert.doesNotThrow(() => snapshotSchema.parse(s));
+  assert.equal(check(s).passed, false);
+  assert.match(check(s).detail, /peg\.secondary/);
+});

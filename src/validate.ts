@@ -40,7 +40,8 @@ export function runChecks(draft: Draft, previous: Snapshot | null, allowJumpReas
   add('supply-total-is-sum', recomputed === draft.supply.total.value, `sum of chains = ${recomputed}, total = ${draft.supply.total.value}`);
 
   // Cross-checking is reported but does not block: an RPC outage should not erase a day from the record.
-  const single = [...draft.supply.chains.filter((c) => !c.crossChecked).map((c) => c.chain), ...draft.liquidity.pools.filter((p) => !p.crossChecked).map((p) => p.pool)];
+  const single = [...draft.supply.chains.filter((c) => !c.crossChecked).map((c) => c.chain), ...draft.liquidity.pools.filter((p) => !p.crossChecked).map((p) => p.pool),
+    ...(['primary', 'secondary'] as const).filter((k) => draft.peg[k].crossChecked === false).map((k) => `peg.${k}`)];
   add('rpc-cross-check', single.length === 0, single.length ? `single-source values: ${single.join(', ')}` : 'every onchain value matched on two RPCs', false);
 
   // Day-over-day jumps. The total is the alarm for mints, burns and bad reads, so it always blocks.

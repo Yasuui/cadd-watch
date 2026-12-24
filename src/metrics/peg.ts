@@ -1,6 +1,6 @@
 import { PEG, POOLS, type PoolConfig } from '../config.ts';
 import type { FxObservation } from '../fx/boc.ts';
-import { decodeUint, type EvmSession, padWord, SELECTORS } from '../rpc/evm.ts';
+import { combineReads, decodeUint, type EvmSession, padWord, SELECTORS } from '../rpc/evm.ts';
 import type { Peg } from '../schema.ts';
 import { divDecimals, formatUnits, mulDecimals, sqrtPriceX96ToPrice } from '../units.ts';
 import { verifyEvmPool } from './liquidity.ts';
@@ -55,6 +55,7 @@ export async function computePeg(base: EvmSession, eth: EvmSession, fx: FxObserv
       sqrtPriceX96: sqrtP.toString(),
       usdcPerCadd,
       impliedCadPerCadd: mulDecimals(usdcPerCadd, fx.usdcad),
+      ...combineReads(slot0),
       method:
         'Spot price from slot0().sqrtPriceX96 at the pinned block: (sqrtPriceX96^2 / 2^192) x 10^(18-6) USDC per CADD, ' +
         'multiplied by the Bank of Canada USD/CAD daily average. Truncated to 18 decimal places.',
@@ -68,6 +69,7 @@ export async function computePeg(base: EvmSession, eth: EvmSession, fx: FxObserv
       quoteOutUsdc: quoteOut,
       usdcPerCadd: secondaryPrice,
       impliedCadPerCadd: mulDecimals(secondaryPrice, fx.usdcad),
+      ...combineReads(dyRes),
       method:
         `get_dy(${i}, ${j}, ${quoteIn} CADD) at the pinned block: USDC received for selling ${quoteIn} CADD, pool fee and price impact included, ` +
         'divided by the amount and multiplied by the Bank of Canada USD/CAD daily average.',

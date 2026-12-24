@@ -55,6 +55,9 @@ export const poolEntrySchema = z.strictObject({
   method: z.string().min(10),
 });
 
+// Added in collector 0.2.0. Optional, because earlier snapshots are immutable and do not have them.
+const pegProvenance = { sources: z.array(rpcSource).min(1).optional(), crossChecked: z.boolean().optional() };
+
 export const pegSchema = z.strictObject({
   fx: z.strictObject({
     series: z.literal('FXUSDCAD'),
@@ -72,6 +75,7 @@ export const pegSchema = z.strictObject({
     sqrtPriceX96: rawInt,
     usdcPerCadd: decimal,
     impliedCadPerCadd: decimal,
+    ...pegProvenance,
     method: z.string().min(10),
   }),
   secondary: z.strictObject({
@@ -83,6 +87,7 @@ export const pegSchema = z.strictObject({
     quoteOutUsdc: decimal,
     usdcPerCadd: decimal,
     impliedCadPerCadd: decimal,
+    ...pegProvenance,
     method: z.string().min(10),
   }),
   assumptions: z.array(z.string()).min(1),

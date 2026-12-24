@@ -1,10 +1,8 @@
 import { LIMITS } from '../config.ts';
 
 export class RpcError extends Error {
-  readonly url: string;
   constructor(url: string, message: string) {
-    super(`${hostOf(url)}: ${message}`);
-    this.url = url;
+    super(`${hostOf(url)}: ${redact(message, url)}`);
   }
 }
 
@@ -15,6 +13,21 @@ export function hostOf(url: string): string {
   } catch {
     return 'invalid-url';
   }
+}
+
+/**
+ * Removes an endpoint's URL, and any path, query or login part long enough to be an API key, from
+ * text that will be logged or committed. Providers echo keys in error bodies, and fetch() puts the
+ * whole URL in its message when the URL is malformed.
+ */
+export function redact(text: string, url: string): string {
+  let out = text.replaceAll(url, hostOf(url));
+  if (URL.canParse(url)) {
+    const u = new URL(url);
+    const parts = [u.username, u.password, ...u.pathname.split('/'), ...u.searchParams.values()];
+    for (const p of parts) if (p.length >= 8) out = out.replaceAll(p, '[redacted]');
+  }
+  return out;
 }
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -31,22 +44,22 @@ export async function jsonRpc<T>(url: string, method: string, params: unknown[],
         signal: AbortSignal.timeout(LIMITS.rpcTimeoutMs),
       });
       const text = await res.text();
-      if (!res.ok) throw new RpcError(url, `HTTP ${res.status} for ${method}: ${text.slice(0, 120)}`);
+      if (!res.ok) throw new Error(`HTTP ${res.status} for ${method}: ${redact(text, url).slice(0, 120)}`);
       let body: { result?: T; error?: { code?: number; message?: string } };
       try {
         body = JSON.parse(text);
       } catch {
-        throw new RpcError(url, `non-JSON response for ${method}: ${text.slice(0, 80)}`);
+        throw new Error(`non-JSON response for ${method}: ${redact(text, url).slice(0, 80)}`);
       }
-      if (body.error) throw new RpcError(url, `${method} error ${body.error.code}: ${body.error.message}`);
-      if (body.result === undefined) throw new RpcError(url, `${method} returned no result`);
+      if (body.error) throw new Error(`${method} error ${body.error.code}: ${body.error.message}`);
+      if (body.result === undefined) throw new Error(`${method} returned no result`);
       return body.result;
     } catch (err) {
       last = err;
       if (i < attempts - 1) await sleep(500 * 2 ** i);
     }
   }
-  throw last instanceof Error ? last : new Error(String(last));
+  throw new RpcError(url, last instanceof Error ? last.message : String(last));
 }
 
 /** Fetch JSON over HTTP GET with timeout and retries. */
