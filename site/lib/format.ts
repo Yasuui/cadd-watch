@@ -18,6 +18,7 @@ export const signed = (n: number, digits = 1) => {
   const r = Number(Math.abs(n).toFixed(digits));
   return `${r === 0 ? '' : n > 0 ? '+' : '−'}${r.toFixed(digits)}`;
 };
+export const signedInt = (n: number) => `${n > 0 ? '+' : n < 0 ? '−' : ''}${int(Math.abs(n))}`;
 export const pct = (n: number, digits = 1) => `${signed(n * 100, digits)}%`;
 
 const df = new Intl.DateTimeFormat('en-CA', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });

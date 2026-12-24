@@ -75,6 +75,15 @@ export interface CrossRead {
   crossChecked: boolean;
 }
 
+/** Provenance for a value built from several reads: a host counts only if every read succeeded there. */
+export function combineReads(...reads: CrossRead[]): Pick<CrossRead, 'sources' | 'crossChecked'> {
+  const failed = new Map(reads.flatMap((r) => r.sources.filter((s) => !s.ok).map((s) => [s.rpcHost, s] as const)));
+  return {
+    sources: (reads[0]?.sources ?? []).map((s) => failed.get(s.rpcHost) ?? s),
+    crossChecked: reads.every((r) => r.crossChecked),
+  };
+}
+
 /**
  * An EVM chain session: verifies chain IDs, pins one block that both RPCs agree on (same hash),
  * then answers every eth_call at that block from both RPCs and requires identical results.
@@ -104,11 +113,21 @@ export class EvmSession {
         notes.push(`${chain.name}: RPC ${hostOf(url)} unusable: ${(err as Error).message}`);
       }
     }
-    const primary = healthy[0];
-    if (!primary) throw new Error(`${chain.name}: no healthy RPC (${notes.join('; ')})`);
-    const head = BigInt(await jsonRpc<string>(primary, 'eth_blockNumber', []));
-    const n = head - BigInt(chain.confirmations);
-    const block = await getBlock(primary, n);
+    // The first endpoint that serves both a head and the pinned block anchors the session. One that
+    // answered eth_chainId but fails here is dropped, so its outage does not cost the day.
+    let block: PinnedBlock | undefined;
+    while (!block) {
+      const url = healthy[0];
+      if (!url) throw new Error(`${chain.name}: no healthy RPC (${notes.join('; ')})`);
+      try {
+        const head = BigInt(await jsonRpc<string>(url, 'eth_blockNumber', []));
+        block = await getBlock(url, head - BigInt(chain.confirmations));
+      } catch (err) {
+        notes.push(`${chain.name}: RPC ${hostOf(url)} could not serve a block to pin: ${(err as Error).message}`);
+        healthy.shift();
+      }
+    }
+    const n = block.number;
     for (const url of healthy.slice(1)) {
       let other: PinnedBlock;
       try {
@@ -119,7 +138,7 @@ export class EvmSession {
         continue;
       }
       if (other.hash !== block.hash) {
-        throw new Error(`${chain.name}: block ${n} hash mismatch ${hostOf(primary)}=${block.hash} ${hostOf(url)}=${other.hash}`);
+        throw new Error(`${chain.name}: block ${n} hash mismatch ${hostOf(healthy[0] ?? '')}=${block.hash} ${hostOf(url)}=${other.hash}`);
       }
     }
     if (healthy.length < 2) notes.push(`${chain.name}: only one healthy RPC; values are not cross-checked`);

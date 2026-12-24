@@ -1,5 +1,5 @@
 import type { EvmChainConfig, SolanaChainConfig } from '../config.ts';
-import { decodeUint, type EvmSession, SELECTORS } from '../rpc/evm.ts';
+import { combineReads, decodeUint, type EvmSession, SELECTORS } from '../rpc/evm.ts';
 import { hostOf } from '../rpc/jsonrpc.ts';
 import { getBlockTime, getParsedMint, getTokenSupply } from '../rpc/solana.ts';
 import type { SupplyEntry } from '../schema.ts';
@@ -28,8 +28,7 @@ export async function evmSupply(s: EvmSession): Promise<SupplyEntry> {
       hash: s.block.hash,
       timestamp: new Date(s.block.timestamp * 1000).toISOString(),
     },
-    sources: ts.sources,
-    crossChecked: ts.crossChecked && dec.crossChecked,
+    ...combineReads(ts, dec),
     method: `ERC-20 totalSupply() via eth_call at block ${s.block.number}, same block hash and identical result required from every healthy RPC; decimals() checked against the issuer page.`,
   };
 }

@@ -4,7 +4,7 @@ import { notFound } from 'next/navigation';
 import { CopyButton } from '@/components/copy-button';
 import { ChainDot, Receipt, Table } from '@/components/ui';
 import { getSnapshot, loadSnapshots, num, previous } from '@/lib/data';
-import { bps, day, four, int, signed, two, utcTime } from '@/lib/format';
+import { bps, day, four, int, signed, signedInt, two, utcTime } from '@/lib/format';
 import { siteUrl } from '@/lib/site';
 
 export const dynamicParams = false;
@@ -58,7 +58,7 @@ export default async function SnapshotPage({ params }: { params: Promise<{ date:
 
       <dl className="mt-8 grid gap-4 md:grid-cols-3">
         {[
-          ['Total supply', `${two(total)} CADD`, prev ? `${signed(total - num(prev.supply.total.value), 0)} vs ${prev.date}` : 'First snapshot'],
+          ['Total supply', `${two(total)} CADD`, prev ? `${signedInt(total - num(prev.supply.total.value))} vs ${prev.date}` : 'First snapshot'],
           ['Implied value per CADD', `C$${four(peg)}`, `${signed(bps(peg))} bps on Base · USD/CAD ${s.peg.fx.usdcad} (${s.peg.fx.observationDate})`],
           ['Validation', failed.some((c) => c.blocking) ? 'Blocked' : 'Passed', failed.length ? `${failed.length} non-blocking note${failed.length > 1 ? 's' : ''}` : 'All checks passed'],
         ].map(([k, v, sub]) => (
@@ -78,7 +78,9 @@ export default async function SnapshotPage({ params }: { params: Promise<{ date:
               <th scope="row" className="px-5 py-3.5 font-medium"><span className="flex items-center gap-2.5"><ChainDot chain={c.chain} />{c.chainName}</span></th>
               <td className="tnum px-5 py-3.5 text-right">{two(num(c.value))}</td>
               <td className="px-5 py-3.5"><Receipt chain={c.chain} anchor={c.anchor} /></td>
-              <td className="px-5 py-3.5 font-mono text-xs text-ink-3">{c.sources.map((x) => x.rpcHost).join(', ')}</td>
+              <td className="px-5 py-3.5 font-mono text-xs text-ink-3">
+                {c.crossChecked ? '2 RPCs agree' : '1 RPC'}: {c.sources.map((x) => (x.ok ? x.rpcHost : `${x.rpcHost} (no answer)`)).join(', ')}
+              </td>
             </tr>
           ))}
         </Table>
@@ -91,7 +93,7 @@ export default async function SnapshotPage({ params }: { params: Promise<{ date:
             {failed.map((c) => (
               <li key={c.name} className="card p-4 text-sm">
                 <span className="font-mono text-xs text-ink-3">{c.name}{c.blocking ? ' · blocking' : ' · non-blocking'}</span>
-                <p className="mt-1 text-ink-2">{c.detail}</p>
+                <p className="mt-1 text-ink-2 [overflow-wrap:anywhere]">{c.detail}</p>
               </li>
             ))}
           </ul>

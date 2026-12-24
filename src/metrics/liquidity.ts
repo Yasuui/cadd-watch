@@ -1,5 +1,5 @@
 import { CADD_EVM, type PoolConfig, type SolanaChainConfig } from '../config.ts';
-import { decodeAddress, decodeUint, type EvmSession, padWord, sameAddress, SELECTORS } from '../rpc/evm.ts';
+import { combineReads, decodeAddress, decodeUint, type EvmSession, padWord, sameAddress, SELECTORS } from '../rpc/evm.ts';
 import { hostOf } from '../rpc/jsonrpc.ts';
 import { getBlockTime, getRawAccount, getTokenAccounts, parseWhirlpool } from '../rpc/solana.ts';
 import type { PoolEntry } from '../schema.ts';
@@ -52,8 +52,7 @@ export async function evmPoolBalances(s: EvmSession, p: Extract<PoolConfig, { ki
     anchor: anchorOf(s),
     caddHeld: { raw: cadd.toString(), value: formatUnits(cadd, 18), decimals: 18 },
     quoteHeld: { symbol: p.quote.symbol, token: p.quote.address, raw: quote.toString(), value: formatUnits(quote, p.quote.decimals), decimals: p.quote.decimals },
-    sources: caddRes.sources,
-    crossChecked: caddRes.crossChecked && quoteRes.crossChecked,
+    ...combineReads(caddRes, quoteRes),
     method: `ERC-20 balanceOf(pool) for CADD and ${p.quote.symbol} at block ${s.block.number}, identical on every healthy RPC. Includes all tokens held by the pool contract (for CL pools, uncollected fees too).`,
   };
 }

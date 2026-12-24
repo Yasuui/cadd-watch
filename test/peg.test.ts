@@ -61,3 +61,9 @@ test('addDays crosses month boundaries in UTC', () => {
   assert.equal(addDays('2026-11-01', -1), '2026-10-31');
   assert.equal(addDays('2026-12-31', 1), '2027-01-01');
 });
+
+test('BoC: the 2026 Christmas closure (Dec 25 to 28) stays inside the age limit', () => {
+  // Dec 29 is read before that day's rate is published, so Dec 24 is the newest rate: exactly maxAgeDays old.
+  const o = pickObservation(valet([['2026-12-24', '1.4377']]), '2026-12-29', 'u');
+  assert.equal(o.observationDate, '2026-12-24');
+});

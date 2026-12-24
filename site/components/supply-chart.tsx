@@ -1,14 +1,13 @@
 'use client';
 
 import { useCallback, useId, useMemo, useRef, useState } from 'react';
+import { thin, useBoxSize } from './use-box-size';
 
 type ChainKey = 'tempo' | 'base' | 'ethereum' | 'solana' | 'arc';
 type Point = { date: string; total: number; chains: Record<ChainKey, number> };
 type ChainMeta = { id: ChainKey; name: string; color: string };
 
-const W = 1000;
-const H = 340;
-const PAD = { t: 16, r: 12, b: 30, l: 56 };
+const PAD = { t: 16, r: 12, b: 30, l: 44 };
 const DAY = 86_400_000;
 
 const t = (d: string) => Date.parse(`${d}T00:00:00Z`);
@@ -26,6 +25,7 @@ const axis = (v: number) => (v === 0 ? '0' : v >= 1e6 ? `${v / 1e6}M` : `${v / 1
 export function SupplyChart({ points, chains }: { points: Point[]; chains: ChainMeta[] }) {
   const id = useId();
   const box = useRef<HTMLDivElement>(null);
+  const { w: W, h: H } = useBoxSize(box, { w: 1000, h: 340 });
   const [active, setActive] = useState<number | null>(null);
 
   const geo = useMemo(() => {
@@ -69,8 +69,8 @@ export function SupplyChart({ points, chains }: { points: Point[]; chains: Chain
       const k = d.toISOString().slice(0, 10);
       if (d.getUTCDate() === 1 || d.getUTCDate() === 15) xTicks.push(k);
     }
-    return { x, y, layers, gaps, yTicks, xTicks };
-  }, [points, chains]);
+    return { x, y, layers, gaps, yTicks, xTicks: thin(xTicks, W - PAD.l - PAD.r) };
+  }, [points, chains, W, H]);
 
   const pick = useCallback(
     (clientX: number) => {
@@ -86,7 +86,7 @@ export function SupplyChart({ points, chains }: { points: Point[]; chains: Chain
       });
       setActive(best);
     },
-    [points, geo],
+    [points, geo, W],
   );
 
   const onKey = (e: React.KeyboardEvent) => {
@@ -116,12 +116,12 @@ export function SupplyChart({ points, chains }: { points: Point[]; chains: Chain
         onPointerLeave={() => setActive(null)}
         onKeyDown={onKey}
         onBlur={() => setActive(null)}
-        className="relative touch-pan-y select-none rounded-xl outline-offset-4"
+        className="relative h-60 touch-pan-y select-none rounded-xl outline-offset-4 md:h-[340px]"
       >
         <span id={`${id}-desc`} className="sr-only">
-          Stacked area chart of daily CADD supply by chain. Use left and right arrow keys to read each day. The table below has the same values.
+          Stacked area chart of daily CADD supply by chain. Use left and right arrow keys to read each day. The daily values table below has the same numbers.
         </span>
-        <svg viewBox={`0 0 ${W} ${H}`} className="block h-auto w-full" aria-hidden="true">
+        <svg viewBox={`0 0 ${W} ${H}`} className="block size-full overflow-visible" aria-hidden="true">
           <defs>
             <pattern id={`${id}-hatch`} width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
               <line x1="0" y1="0" x2="0" y2="6" stroke="#2a2c30" strokeWidth="2" />
@@ -156,7 +156,6 @@ export function SupplyChart({ points, chains }: { points: Point[]; chains: Chain
           <div
             className="pointer-events-none absolute top-2 z-10 w-56 rounded-xl border border-line-2 bg-panel-2/95 p-3 text-sm shadow-2xl backdrop-blur"
             style={{ left: `clamp(0px, calc(${left}% ${left > 60 ? '- 15rem' : '+ 1rem'}), calc(100% - 14rem))` }}
-            aria-live="polite"
           >
             <div className="mb-2 flex items-baseline justify-between">
               <span className="font-medium">{mo.format(new Date(t(p.date)))}</span>
@@ -178,6 +177,10 @@ export function SupplyChart({ points, chains }: { points: Point[]; chains: Chain
           </div>
         )}
       </div>
+      {/* Outside the img role, whose contents assistive tech does not read. */}
+      <p role="status" className="sr-only">
+        {p && `${mo.format(new Date(t(p.date)))}: total ${nf.format(p.total)} CADD. ${chains.map((c) => `${c.name} ${nf.format(p.chains[c.id])}`).join(', ')}.`}
+      </p>
       <ul className="mt-4 flex flex-wrap gap-x-5 gap-y-2 text-sm text-ink-2" aria-label="Legend">
         {chains.map((c) => (
           <li key={c.id} className="flex items-center gap-2">

@@ -2,6 +2,9 @@ name: ci
 
 on:
   pull_request:
+  # Catches direct pushes. The daily snapshot commit uses GITHUB_TOKEN, which does not trigger this.
+  push:
+    branches: [main]
 
 permissions:
   contents: read
@@ -14,6 +17,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+          persist-credentials: false
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
@@ -22,5 +26,37 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm typecheck
       - run: pnpm test
+      - name: Recompute every published number from its raw onchain integer
+        run: pnpm verify:data
       - name: Existing data files are never modified or deleted
-        run: scripts/check-append-only.sh diff "origin/${{ github.base_ref }}"
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE_REF: ${{ github.base_ref }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          if [ "$EVENT" = "pull_request" ]; then
+            scripts/check-append-only.sh diff "origin/$BASE_REF"
+            # Also run the base branch's copy, so a pull request cannot loosen the rule it is checked by.
+            git show "origin/$BASE_REF:scripts/check-append-only.sh" > "$RUNNER_TEMP/base-guard.sh"
+            bash "$RUNNER_TEMP/base-guard.sh" diff "origin/$BASE_REF"
+          else
+            scripts/check-append-only.sh push "$BEFORE"
+          fi
+
+  site:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: site
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: site/package-lock.json
+      - run: npm ci
+      - run: npm run build
